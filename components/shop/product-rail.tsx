@@ -9,17 +9,24 @@ export function ProductRail({
   products,
   seeAllHref,
   tag,
+  dark = false,
 }: {
   title: string;
   products: ProductListItem[];
   seeAllHref?: string;
   /** A short highlight beside the title, e.g. "até 40% off". */
   tag?: string | null;
+  /** A full-width black band (the "Black da GC" shelf): the footer's
+   * inverted tokens, so the title, cards and prices all read white on
+   * black without a dark variant of each component. */
+  dark?: boolean;
 }) {
   if (products.length === 0) return null;
 
-  return (
-    <section className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8">
+  const rail = (
+    <section
+      className={`mx-auto max-w-[1400px] px-4 md:px-8 ${dark ? "py-8 md:py-12" : "py-6 md:py-8"}`}
+    >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex flex-wrap items-baseline gap-x-2 text-xl font-bold text-fg md:text-2xl">
           {title}
@@ -50,4 +57,7 @@ export function ProductRail({
       </ScrollRail>
     </section>
   );
+
+  if (!dark) return rail;
+  return <div className="storefront-invert my-4 bg-bg text-fg md:my-6">{rail}</div>;
 }

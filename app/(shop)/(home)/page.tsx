@@ -155,7 +155,12 @@ export default async function HomePage() {
       {/* "Black da GC": only while switched on in Painel → Página inicial
           (and, like every shelf, only with products marked for it). */}
       {home.black.enabled && (
-        <ProductRail title={home.black.title} products={black} seeAllHref={sectionHref("black")} />
+        <ProductRail
+          title={home.black.title}
+          products={black}
+          seeAllHref={sectionHref("black")}
+          dark
+        />
       )}
       <ProductRail title="Mais vendidos" products={bestSellers} />
       {kit && (

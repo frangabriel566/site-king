@@ -43,7 +43,7 @@ pedido — nada de nome, e-mail, telefone, CPF ou endereço.
    `G-NPKKW846TD` disparando em todas as páginas (é ela que carrega o GA4;
    as tags importadas só enviam os eventos). Se não houver, crie: Nova tag →
    Tag do Google → ID `G-NPKKW846TD` → acionador *Initialization - All Pages*.
-3. **Visualizar** (Tag Assistant) em sitekingstore.com.br: abra um produto,
+3. **Visualizar** (Tag Assistant) em gcconceptt.com.br: abra um produto,
    adicione à sacola, abra o checkout e clique no WhatsApp — os eventos
    `view_item`, `add_to_cart`, `begin_checkout` e `click_whatsapp` devem
    disparar as tags importadas.

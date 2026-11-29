@@ -15,6 +15,7 @@ import { getSalesMode } from "@/lib/sales-mode";
 import { CouponFromLink } from "@/components/shop/coupon-from-link";
 import { WhatsAppClickTracker } from "@/components/shop/whatsapp-click-tracker";
 import { gtmBootstrapScript } from "@/lib/analytics/consent";
+import { SITE_URL } from "@/lib/constants";
 
 /**
  * Records which header control was pressed before the page was able to
@@ -60,7 +61,7 @@ export default async function ShopLayout({
   // the bag's buttons follow it.
   const sales = await getSalesMode(settings);
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = SITE_URL;
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",

@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { SITE_URL } from "@/lib/constants";
 
 /**
  * The origin the current request actually arrived on.
@@ -29,5 +30,5 @@ export async function getRequestOrigin(): Promise<string> {
     // Called outside a request context.
   }
 
-  return process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  return SITE_URL;
 }

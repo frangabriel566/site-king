@@ -17,6 +17,7 @@ import { ProductReviews } from "@/components/shop/product-reviews";
 import { Breadcrumbs } from "@/components/shop/breadcrumbs";
 import { ProductRail } from "@/components/shop/product-rail";
 import { ProductRailSkeleton } from "@/components/shop/skeletons";
+import { SITE_URL } from "@/lib/constants";
 
 const RELATED_TITLE = "Você também pode gostar";
 
@@ -100,7 +101,7 @@ export default async function ProductPage({
     description: product.description ?? undefined,
     // Uploads are relative (/img/…); structured data needs absolute URLs.
     image: images.map((i) =>
-      i.url.startsWith("/") ? `${process.env.NEXT_PUBLIC_SITE_URL || ""}${i.url}` : i.url,
+      i.url.startsWith("/") ? `${SITE_URL}${i.url}` : i.url,
     ),
     sku: product.id,
     brand: product.brand ? { "@type": "Brand", name: product.brand.name } : undefined,
@@ -111,7 +112,7 @@ export default async function ProductPage({
       availability: product.product_variants.some((v) => v.stock > 0)
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      url: `${process.env.NEXT_PUBLIC_SITE_URL || ""}/produto/${product.slug}`,
+      url: `${SITE_URL}/produto/${product.slug}`,
     },
     // Only the reviews customers left themselves (the "Avaliações" section).
     // The feedbacks published from the panel are picked by the store, so
@@ -133,12 +134,12 @@ export default async function ProductPage({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: process.env.NEXT_PUBLIC_SITE_URL || "/" },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
       product.category && {
         "@type": "ListItem",
         position: 2,
         name: product.category.name,
-        item: `${process.env.NEXT_PUBLIC_SITE_URL || ""}/colecao?categoria=${product.category.slug}`,
+        item: `${SITE_URL}/colecao?categoria=${product.category.slug}`,
       },
       {
         "@type": "ListItem",

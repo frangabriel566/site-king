@@ -20,7 +20,7 @@ export async function sendOrderConfirmationEmail(
   }
 
   const resend = new Resend(apiKey);
-  const from = process.env.RESEND_FROM_EMAIL ?? "GC Concept <pedidos@kingstore.com.br>";
+  const from = process.env.RESEND_FROM_EMAIL ?? "GC Concept <pedidos@gcconceptt.com.br>";
 
   const itemsHtml = input.items
     .map(
@@ -73,7 +73,7 @@ export async function sendPasswordResetEmail(input: {
   }
 
   const resend = new Resend(apiKey);
-  const from = process.env.RESEND_FROM_EMAIL ?? "GC Concept <pedidos@kingstore.com.br>";
+  const from = process.env.RESEND_FROM_EMAIL ?? "GC Concept <pedidos@gcconceptt.com.br>";
   const firstName = input.name.split(" ")[0] || "cliente";
 
   try {

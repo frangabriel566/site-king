@@ -255,7 +255,7 @@ e clique fora — salva sozinho.
 
 Na lista: **Usos** leva aos pedidos que usaram o cupom (e quais contaram),
 e o ícone de corrente **copia o link do cupom**
-(`https://sitekingstore.com.br/?cupom=CODIGO`).
+(`https://gcconceptt.com.br/?cupom=CODIGO`).
 
 **Na loja (sem precisar de conta):**
 

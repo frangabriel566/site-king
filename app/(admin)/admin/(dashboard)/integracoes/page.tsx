@@ -5,6 +5,7 @@ import { getIntegrationsAdmin } from "@/lib/data/integrations";
 import { saveMelhorEnvioAction, saveMercadoPagoAction } from "@/lib/actions/integrations";
 import { formatCep, formatDateTime } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/site-url";
+import { SITE_URL } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "Integrações — Painel" };
 
@@ -12,7 +13,7 @@ const PROVIDER_LABEL = { mercadopago: "Mercado Pago", melhorenvio: "Melhor Envio
 
 export default async function AdminIntegrationsPage() {
   const [data, origin] = await Promise.all([getIntegrationsAdmin(), getRequestOrigin()]);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, "");
+  const siteUrl = (process.env.NODE_ENV === "production" ? SITE_URL : process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, "");
   const { sales } = data;
 
   const melhorEnvioBlocked = !data.originCepValid

@@ -18,14 +18,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SITE_URL } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "Cupons — Painel" };
 
 export default async function AdminCouponsPage() {
   const [coupons, origin] = await Promise.all([getAllCouponsAdmin(), getRequestOrigin()]);
-  // The store's public address (sitekingstore.com.br in production); the
+  // The store's public address (gcconceptt.com.br in production); the
   // panel's own address only as a fallback.
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, "");
+  const siteUrl = (process.env.NODE_ENV === "production" ? SITE_URL : process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, "");
 
   return (
     <div>

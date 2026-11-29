@@ -228,7 +228,7 @@ export function IntegrationCard({
               name="email"
               type="email"
               defaultValue={view.email ?? ""}
-              placeholder="contato@sitekingstore.com.br"
+              placeholder="contato@gcconceptt.com.br"
             />
             <p className="text-xs text-ink-muted">
               Vai junto de cada chamada; o Melhor Envio exige.

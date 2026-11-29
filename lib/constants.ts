@@ -1,5 +1,18 @@
 import type { OrderStatus } from "@/lib/database.types";
 
+/**
+ * The store's one public address. Fixed here (not only in the build's
+ * NEXT_PUBLIC_SITE_URL) so links, the sitemap, Google's data and the
+ * webhook URLs shown in the panel can never point at an old domain.
+ * Locally (next dev) the env var or localhost is used instead.
+ */
+export const SITE_URL =
+  process.env.NODE_ENV === "production"
+    ? "https://gcconceptt.com.br"
+    : process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+// Internal browser-storage keys: kept as they are so shoppers' bags,
+// favourites and cookie choices survive the rename to GC Concept.
 export const CART_STORAGE_KEY = "king-store:cart";
 /** The coupon applied in the bag — only the code; the discount is always
  * recomputed by the server (/api/coupons/validate). */

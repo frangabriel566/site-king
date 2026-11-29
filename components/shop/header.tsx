@@ -382,7 +382,7 @@ export function Header({
               className="flex min-h-11 items-center gap-3 text-sm"
             >
               <Info className="size-5 text-muted-foreground" aria-hidden="true" />
-              Sobre a King
+              Sobre a GC Concept
             </Link>
           </div>
         </SheetContent>

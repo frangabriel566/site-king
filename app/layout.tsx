@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { getSiteSettings } from "@/lib/data/settings";
 import { storeLogoIconUrls } from "@/lib/image-url";
 import "./globals.css";
+import { SITE_URL } from "@/lib/constants";
 
 // Archivo, self-hosted: the exact latin file Google Fonts served through
 // next/font/google (same bytes), so the build no longer depends on
@@ -26,7 +27,7 @@ const archivo = localFont({
 // Vercel dashboard before the first deploy's URL was known) is neither
 // null nor undefined, so ?? would leave siteUrl empty and new URL()
 // below would throw "Invalid URL" during the production build.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const siteUrl = SITE_URL;
 
 // Every page reads the D1 database (the shop layout alone reads the site
 // settings), and D1 only exists inside a request on the Worker — at build

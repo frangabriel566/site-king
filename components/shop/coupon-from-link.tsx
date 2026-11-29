@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useCart } from "@/lib/cart/context";
 import { validateCoupon } from "@/lib/hooks/use-bag-coupon";
 
-/** The query parameter of a coupon link: sitekingstore.com.br/?cupom=CODIGO. */
+/** The query parameter of a coupon link: gcconceptt.com.br/?cupom=CODIGO. */
 export const COUPON_LINK_PARAM = "cupom";
 
 /**

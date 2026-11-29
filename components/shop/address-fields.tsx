@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { lookupCepAction } from "@/lib/actions/cep";
+import { lookupCepAction, type CepResult } from "@/lib/actions/cep";
+import { lookupCep } from "@/lib/cep-providers";
 import { formatCep } from "@/lib/format";
 
 export type AddressFieldsValue = {
@@ -38,7 +39,19 @@ export function AddressFields({
     if (digits.length !== 8) return;
     setCepError(null);
     startTransition(async () => {
-      const result = await lookupCepAction(digits);
+      // Browser first: the lookup goes out from the shopper's own connection,
+      // which the CEP providers don't block. Only if that fails (offline,
+      // extension blocking, etc.) fall back to the server action.
+      let result: CepResult;
+      const direct = await lookupCep(digits).catch(() => ({ status: "unavailable" as const }));
+      if (direct.status === "found") {
+        result = { ok: true, ...direct.address };
+      } else {
+        result = await lookupCepAction(digits).catch(() => ({
+          ok: false as const,
+          message: "Não foi possível consultar o CEP agora. Preencha o endereço manualmente.",
+        }));
+      }
       if (result.ok) {
         // Functional update — the CEP lookup is async and this closure's
         // `value` is a snapshot from the moment the field lost focus. By

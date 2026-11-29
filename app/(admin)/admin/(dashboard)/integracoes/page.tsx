@@ -6,6 +6,8 @@ import { saveMelhorEnvioAction, saveMercadoPagoAction } from "@/lib/actions/inte
 import { formatCep, formatDateTime } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/site-url";
 import { SITE_URL } from "@/lib/constants";
+import { TelegramCard } from "@/components/admin/telegram-card";
+import { telegramConfigured } from "@/lib/notify/telegram";
 
 export const metadata: Metadata = { title: "Integrações — Painel" };
 
@@ -142,6 +144,10 @@ export default async function AdminIntegrationsPage() {
             </div>
           )}
         </IntegrationCard>
+        <TelegramCard
+          hasToken={telegramConfigured().token}
+          hasChat={telegramConfigured().chat}
+        />
       </div>
 
       <section className="mt-10">

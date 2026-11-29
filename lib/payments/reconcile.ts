@@ -5,6 +5,7 @@ import { fulfillOrderStock } from "@/lib/orders/stock";
 import { runBatch } from "@/lib/db/batch";
 import { countCouponUse, isCouponLimitError } from "@/lib/coupons/usage";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { notifyOrder } from "@/lib/notify/telegram";
 
 export type MercadoPagoPayment = {
   id: number;
@@ -70,6 +71,8 @@ export async function reconcileMercadoPagoPayment(
   } catch (error) {
     console.error("[mercadopago] baixa de estoque falhou", error);
   }
+
+  await notifyOrder(orderId, "paid");
 
   const snapshot = order.customer_snapshot;
   const email = snapshot?.email ?? payment.payer?.email;

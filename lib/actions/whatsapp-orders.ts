@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { notifyOrder } from "@/lib/notify/telegram";
 import { getCurrentUser, requireAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/data/settings";
 import { getRequestOrigin } from "@/lib/site-url";
@@ -121,7 +122,12 @@ export async function createWhatsAppOrderAction(
     return { ok: false, message: message ?? "Não foi possível gerar seu pedido. Tente de novo." };
   }
 
-  const [settings, origin] = await Promise.all([getSiteSettings(), getRequestOrigin()]);
+  const [settings, origin] = await Promise.all([
+    getSiteSettings(),
+    getRequestOrigin(),
+    // Aviso no Telegram do dono (lib/notify/telegram.ts). Nunca falha a venda.
+    notifyOrder(order.order_id, "created"),
+  ]);
 
   const items: WhatsAppOrderItem[] = order.items.map((item) => ({
     name: item.name,

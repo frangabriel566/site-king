@@ -82,6 +82,9 @@ export function CheckoutWizard({
   const [revised, setRevised] = useState<RevisedItem[]>([]);
   const [revising, setRevising] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Set when the order failed because the session was gone: after signing
+  // in again the wizard returns to this step instead of starting over.
+  const [resumeStep, setResumeStep] = useState<Step | null>(null);
   // "Você tem cupom de desconto?" — asked once the shopper finishes,
   // instead of a field in the summary (pedido do dono da loja).
   const [couponAsk, setCouponAsk] = useState(false);
@@ -186,6 +189,7 @@ export function CheckoutWizard({
   }
 
   async function handleFinish() {
+    if (submitting) return;
     setCouponAsk(false);
     setSubmitting(true);
     const result = await createOrderAction({
@@ -209,6 +213,11 @@ export function CheckoutWizard({
       if (result.freightChanged) {
         setQuotedFor(null);
         setStep(3);
+      }
+      if (result.signedOut) {
+        setAuthenticated(false);
+        setResumeStep(4);
+        setStep(1);
       }
       toast.error(result.message);
       return;
@@ -291,11 +300,26 @@ export function CheckoutWizard({
                   onSuccess={() => {
                     setLoadingContext(true);
                     getCheckoutContextAction().then((ctx) => {
-                      setAuthenticated(ctx.authenticated);
-                      setContact({ name: ctx.name, email: ctx.email, phone: ctx.phone });
-                      if (ctx.defaultAddress) setAddress(ctx.defaultAddress);
                       setLoadingContext(false);
-                      setStep(2);
+                      // The form said "ok", but the server must actually see
+                      // the session — otherwise the shopper fills in four
+                      // steps only to be told to sign in at the very end.
+                      if (!ctx.authenticated) {
+                        toast.error(
+                          "Não conseguimos manter você conectado. Verifique se os cookies estão liberados e tente de novo.",
+                        );
+                        return;
+                      }
+                      setAuthenticated(true);
+                      setContact({ name: ctx.name, email: ctx.email, phone: ctx.phone });
+                      // Keeps an address typed before a re-login.
+                      if (ctx.defaultAddress) {
+                        const saved = ctx.defaultAddress;
+                        setAddress((prev) => (prev.cep ? prev : saved));
+                      }
+                      // Back from a lost session: straight to where they were.
+                      setStep(resumeStep ?? 2);
+                      setResumeStep(null);
                     });
                   }}
                 />

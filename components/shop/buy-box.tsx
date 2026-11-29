@@ -53,7 +53,7 @@ export function BuyBox({
    * termina num erro é pior do que não oferecê-la. */
   whatsappEnabled: boolean;
 }) {
-  const { addItem, open } = useCart();
+  const { items: bagItems, addItem, open } = useCart();
   const router = useRouter();
   const config = useShopConfig();
   // The coupon alone (no bag to price here); applied, it goes with the bag.
@@ -201,9 +201,14 @@ export function BuyBox({
   }
 
   function handleBuyNow() {
+    if (isPending) return;
     const item = buildCartItem();
     if (!item) return;
-    addItem(item);
+    // "Comprar agora" means "buy this one", not "one more": a shopper who
+    // already pressed it (and came back from the checkout, or tapped twice
+    // on a slow phone) would otherwise reach the checkout with 2, 3… of
+    // the same piece. Only the "Adicionar à sacola" button stacks.
+    if (!bagItems.some((i) => i.variantId === item.variantId)) addItem(item);
     startTransition(() => {
       // Checkout closed: the purchase is closed from the bag, whose
       // "Finalizar compra" creates the WhatsApp order (lib/sales-mode.ts).

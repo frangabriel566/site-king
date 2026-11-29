@@ -101,6 +101,10 @@ export type CreateOrderResult =
       /** The freight option is gone or repriced: the checkout quotes again
        * and the shopper picks again. */
       freightChanged?: boolean;
+      /** The session is gone (expired, or never stuck on this device): the
+       * checkout sends the shopper back to the Dados step to sign in again,
+       * keeping the address, CPF and freight already filled in. */
+      signedOut?: boolean;
     };
 
 export async function createOrderAction(
@@ -115,7 +119,11 @@ export async function createOrderAction(
 
   const user = await getCurrentUser();
   if (!user) {
-    return { ok: false, message: "Você precisa entrar para finalizar a compra." };
+    return {
+      ok: false,
+      signedOut: true,
+      message: "Sua sessão expirou. Entre de novo para finalizar — seus dados foram mantidos.",
+    };
   }
 
   let customer = await getCustomerForUser(user.id);

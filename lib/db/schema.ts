@@ -349,7 +349,7 @@ export const product_sections = sqliteTable(
     index("product_sections_section_idx").on(t.section, t.position),
     check(
       "product_sections_section_check",
-      sql`${t.section} in ('lancamentos', 'novidades', 'ofertas', 'mais_vendidos', 'kits')`,
+      sql`${t.section} in ('lancamentos', 'novidades', 'ofertas', 'mais_vendidos', 'kits', 'black')`,
     ),
     check("product_sections_position_check", sql`${t.position} is null or ${t.position} >= 1`),
   ],
@@ -939,6 +939,11 @@ export const home_settings = sqliteTable(
     kit_product_id: text("kit_product_id").references(() => products.id, {
       onDelete: "set null",
     }),
+    /** The "Black da GC" shelf (between Novidades and Mais vendidos) is
+     * shown only while this is on. Off by default. */
+    black_enabled: integer("black_enabled", { mode: "boolean" }).notNull().default(false),
+    /** The shelf's title. Empty: "Black da GC". */
+    black_title: text("black_title"),
   },
   (t) => [check("home_settings_single_row", sql`${t.id} = 1`)],
 );

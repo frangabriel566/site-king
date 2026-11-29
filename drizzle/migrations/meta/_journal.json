@@ -141,6 +141,13 @@
       "when": 1793810060581,
       "tag": "0019_banner_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1795967668894,
+      "tag": "0020_black_section",
+      "breakpoints": true
     }
   ]
 }

@@ -101,3 +101,37 @@ export async function saveHomeSettingsAction(
   revalidatePath("/admin/pagina-inicial");
   return { status: "success", message: "Página inicial salva." };
 }
+
+/** Painel → Página inicial → "Black da GC": turns the shelf on or off and
+ * sets its title. Saved apart from the rest of the page, so flipping it is
+ * one tap and never touches the texts or photos. */
+export async function saveBlackSettingsAction(input: {
+  enabled: boolean;
+  title: string;
+}): Promise<HomeActionResult> {
+  await requireAdmin();
+  const set = {
+    black_enabled: Boolean(input.enabled),
+    black_title: input.title.trim().slice(0, 60) || null,
+  };
+  try {
+    await getDb()
+      .insert(home_settings)
+      .values({ id: 1, ...set })
+      .onConflictDoUpdate({ target: home_settings.id, set });
+  } catch (error) {
+    console.error("[saveBlackSettingsAction]", error);
+    return {
+      status: "error",
+      message: String(error).includes("no such column")
+        ? "O banco ainda não tem a área Black. Aplique a migration 0020 (npm run db:migrate:remote)."
+        : "Não foi possível salvar a área Black.",
+    };
+  }
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/pagina-inicial");
+  return {
+    status: "success",
+    message: set.black_enabled ? "Área Black ativada no site." : "Área Black desativada.",
+  };
+}

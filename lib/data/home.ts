@@ -35,7 +35,14 @@ export type HomeSettings = {
   kit_title: string | null;
   /** The KITS block's product from the panel; null is the shelf's first. */
   kit_product_id: string | null;
+  /** The "Black da GC" shelf: on/off and its title (migration 0020). */
+  black: BlackSettings;
 };
+
+export type BlackSettings = { enabled: boolean; title: string };
+
+export const BLACK_DEFAULT_TITLE = "Black da GC";
+const BLACK_OFF: BlackSettings = { enabled: false, title: BLACK_DEFAULT_TITLE };
 
 export type HomeImages = {
   hero_image_url: string | null;
@@ -49,7 +56,25 @@ const EMPTY: HomeSettings = {
   images: NO_IMAGES,
   kit_title: null,
   kit_product_id: null,
+  black: BLACK_OFF,
 };
+
+/** Migration 0020, read apart: before it is applied the shelf stays off
+ * and nothing else on the home is lost. */
+async function loadBlackSettings(): Promise<BlackSettings> {
+  const row = await getDb()
+    .select({
+      black_enabled: schema.home_settings.black_enabled,
+      black_title: schema.home_settings.black_title,
+    })
+    .from(schema.home_settings)
+    .where(eq(schema.home_settings.id, 1))
+    .get();
+  return {
+    enabled: Boolean(row?.black_enabled),
+    title: row?.black_title?.trim() || BLACK_DEFAULT_TITLE,
+  };
+}
 
 /** Migration 0017, read apart like the photos. */
 async function loadKitProductId(): Promise<string | null> {
@@ -92,7 +117,7 @@ async function loadHomeImages(): Promise<HomeImages> {
 }
 
 async function loadHomeSettings(): Promise<HomeSettings> {
-  const [row, images, kit_title, kit_product_id] = await Promise.all([
+  const [row, images, kit_title, kit_product_id, black] = await Promise.all([
     getDb().query.home_settings.findFirst({
       where: eq(schema.home_settings.id, 1),
       // Read apart, in loadHomeImages (migration 0015).
@@ -101,6 +126,8 @@ async function loadHomeSettings(): Promise<HomeSettings> {
         kit_image_url: false,
         kit_title: false,
         kit_product_id: false,
+        black_enabled: false,
+        black_title: false,
       },
       with: {
         featured_product: {
@@ -119,8 +146,9 @@ async function loadHomeSettings(): Promise<HomeSettings> {
     safeQuery(loadHomeImages, NO_IMAGES),
     safeQuery(loadKitTitle, null),
     safeQuery(loadKitProductId, null),
+    safeQuery(loadBlackSettings, BLACK_OFF),
   ]);
-  if (!row) return { ...EMPTY, images, kit_title, kit_product_id };
+  if (!row) return { ...EMPTY, images, kit_title, kit_product_id, black };
   const { featured_product, ...rest } = row;
   // A product moved to the trash keeps its id; the card skips it.
   const product = featured_product && !featured_product.deleted_at ? featured_product : null;
@@ -131,10 +159,13 @@ async function loadHomeSettings(): Promise<HomeSettings> {
       kit_image_url: null,
       kit_title: null,
       kit_product_id: null,
+      black_enabled: false,
+      black_title: null,
     },
     images,
     kit_title,
     kit_product_id,
+    black,
     featured_product: product
       ? {
           id: product.id,

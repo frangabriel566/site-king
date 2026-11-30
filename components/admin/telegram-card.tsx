@@ -19,8 +19,8 @@ export function TelegramCard({ hasToken, hasChat }: { hasToken: boolean; hasChat
         <span className="text-xs font-semibold uppercase text-ink-muted">{status}</span>
       </div>
       <p className="mb-4 text-sm text-ink-muted">
-        Mensagem no seu celular a cada venda paga pelo site (pagamento aprovado). Pedidos pelo
-        WhatsApp não avisam.
+        Mensagem no seu celular a cada venda paga pelo site (pagamento aprovado) e a cada pedido
+        gerado pelo WhatsApp.
       </p>
 
       <ol className="mb-4 flex list-decimal flex-col gap-1 pl-5 text-sm text-fg">

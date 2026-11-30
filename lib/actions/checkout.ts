@@ -25,7 +25,6 @@ import { quoteFreight } from "@/lib/shipping/quote";
 import type { ShippingQuote } from "@/lib/shipping/melhor-envio";
 import { getSalesMode } from "@/lib/sales-mode";
 import { isCheckoutMethod, type CheckoutMethod } from "@/lib/constants";
-import { notifyOrder } from "@/lib/notify/telegram";
 
 export async function reviseCartAction(
   items: { variantId: string; qty: number }[],
@@ -298,9 +297,6 @@ export async function createOrderAction(
     console.error("[createOrderAction]", error);
     return { ok: false, message: "Não foi possível criar o pedido." };
   }
-
-  // Aviso no Telegram do dono (lib/notify/telegram.ts). Nunca falha a venda.
-  await notifyOrder(orderId, "created");
 
   try {
     const provider = getPaymentProvider(

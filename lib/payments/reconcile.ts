@@ -72,6 +72,8 @@ export async function reconcileMercadoPagoPayment(
     console.error("[mercadopago] baixa de estoque falhou", error);
   }
 
+  // Único aviso no Telegram: venda paga pelo site. Pedidos pelo WhatsApp
+  // e pedidos ainda não pagos não avisam (pedido do dono, 30/nov/2026).
   await notifyOrder(orderId, "paid");
 
   const snapshot = order.customer_snapshot;

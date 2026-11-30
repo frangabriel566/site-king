@@ -126,7 +126,7 @@ async function buildOrderMessage(orderId: string, kind: OrderAlertKind): Promise
   const ref = order.code ? `${order.code}` : `#${order.order_number}`;
   const head =
     kind === "paid"
-      ? `✅ <b>Pagamento aprovado — pedido ${escape(ref)}</b>`
+      ? `✅ <b>Nova venda no site — pedido ${escape(ref)}</b>\n<i>pagamento aprovado</i>`
       : method === "whatsapp"
         ? `💬 <b>Novo pedido pelo WhatsApp — ${escape(ref)}</b>`
         : `🛒 <b>Novo pedido no site — ${escape(ref)}</b>\n<i>aguardando pagamento</i>`;

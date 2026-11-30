@@ -71,7 +71,7 @@ describe("notifyOrder", () => {
   it("announces the payment", async () => {
     sent.length = 0;
     await notifyOrder(ORDER, "paid");
-    expect(sent[0].body.text).toContain("Pagamento aprovado — pedido #152");
+    expect(sent[0].body.text).toContain("Nova venda no site — pedido #152");
   });
 
   it("never throws when Telegram fails", async () => {

@@ -1970,3 +1970,25 @@ Pedido do dono da loja: puxar o relatório de vendas de 1 semana, 3, 6, 8,
   lista de vendas (100 na tela).
 - **Baixar planilha**: CSV com `;`, vírgula decimal e BOM UTF-8, que o
   Excel em português abre em colunas; resumo no topo e todas as vendas.
+
+## Next.js 16 (dez/2026)
+
+O build da Cloudflare parou de aceitar o Next 15 (suporte encerrado em
+21/10/2026: o OpenNext recusa a versão). Atualizado para Next 16.4.6,
+React 19.3 e @opennextjs/cloudflare 1.20.19.
+
+- **`middleware.ts` continua com esse nome**, mesmo marcado como antigo no
+  Next 16. O `proxy.ts` roda só no runtime Node, e o OpenNext avisa que
+  rodar isso no Workers é experimental e sem suporte; o `middleware` segue
+  no runtime edge, que é o que a Cloudflare roda. O aviso no build é
+  esperado. Trocar para `proxy.ts` quando o OpenNext suportar.
+- **Build com Turbopack** (padrão do Next 16); não há config de webpack.
+- **ESLint em flat config nativo** (`eslint-config-next` 16 sem
+  FlatCompat). `next build` não roda mais o lint: use `npm run lint`. As
+  regras novas do React Compiler (`set-state-in-effect`, `refs`,
+  `immutability`) ficam como aviso: o projeto não usa o compilador e os
+  trechos apontados funcionam.
+- O comando de build no painel da Cloudflare ganhou
+  `--dangerouslyUseUnsupportedNextVersion` para destravar o checkout sem
+  login antes desta atualização; com o Next 16 a flag não é mais
+  necessária e pode sair.

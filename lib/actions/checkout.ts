@@ -13,6 +13,7 @@ import { getDb, schema } from "@/lib/db";
 import { insertChunks, runBatch } from "@/lib/db/batch";
 import { nextOrderNumber } from "@/lib/db/sequences";
 import { addressSchema } from "@/lib/validations/address";
+import { checkoutContactSchema } from "@/lib/validations/checkout";
 import { isValidCpf, onlyDigits } from "@/lib/validations/cpf";
 import {
   getPaymentProvider,
@@ -82,6 +83,11 @@ export type CreateOrderInput = {
   method?: CheckoutMethod;
   /** CPF do destinatário: o Melhor Envio não gera etiqueta sem ele. */
   document?: string;
+  /** Who is buying, typed in the Dados step. Required for a guest (no
+   * session): the order is then not tied to an account and these are the
+   * only contact details it keeps. A signed-in shopper may send it too —
+   * it fills in a phone the account doesn't have. */
+  contact?: { name: string; email: string; phone: string };
   couponCode?: string;
   /** The Melhor Envio option picked in the Frete step and the price the
    * shopper saw for it. The server quotes again and charges its own
@@ -101,10 +107,9 @@ export type CreateOrderResult =
       /** The freight option is gone or repriced: the checkout quotes again
        * and the shopper picks again. */
       freightChanged?: boolean;
-      /** The session is gone (expired, or never stuck on this device): the
-       * checkout sends the shopper back to the Dados step to sign in again,
-       * keeping the address, CPF and freight already filled in. */
-      signedOut?: boolean;
+      /** A guest's name, e-mail or phone didn't pass: the checkout sends
+       * the shopper back to the Dados step, keeping everything else. */
+      contactInvalid?: boolean;
     };
 
 export async function createOrderAction(
@@ -117,30 +122,56 @@ export async function createOrderAction(
     return { ok: false, message: "Finalize a compra pela sacola: o pedido segue pelo WhatsApp." };
   }
 
+  // No account needed (pedido do dono: checkout como na Nuvemshop). A
+  // shopper with a session still gets the order on their account; anyone
+  // else buys as a guest with the details typed in the Dados step, and the
+  // order keeps them in customer_snapshot like a WhatsApp order does.
   const user = await getCurrentUser();
-  if (!user) {
-    return {
-      ok: false,
-      signedOut: true,
-      message: "Sua sessão expirou. Entre de novo para finalizar — seus dados foram mantidos.",
-    };
-  }
 
-  let customer = await getCustomerForUser(user.id);
-  // The store's own admin account (scripts/create-admin.mjs) has no
-  // customer row — it never went through the shop's sign-up — and the
-  // order and the address both point at one. It gets a bare row on its
-  // first purchase, so the owner can test the checkout with the account
-  // the panel already knows. A shopper always has one from sign-up.
-  if (!customer && user.role === "admin") {
-    await getDb()
-      .insert(schema.customers)
-      .values({ id: user.id, name: user.name || user.email, phone: "", birthdate: "" })
-      .onConflictDoNothing();
-    customer = await getCustomerForUser(user.id);
-  }
-  if (!customer) {
-    return { ok: false, message: "Complete seu cadastro antes de continuar." };
+  let buyer: { customerId: string | null; name: string; email: string; phone: string };
+  if (user) {
+    let customer = await getCustomerForUser(user.id);
+    // The store's own admin account (scripts/create-admin.mjs) has no
+    // customer row — it never went through the shop's sign-up — and the
+    // order and the address both point at one. It gets a bare row on its
+    // first purchase, so the owner can test the checkout with the account
+    // the panel already knows. A shopper always has one from sign-up.
+    if (!customer && user.role === "admin") {
+      await getDb()
+        .insert(schema.customers)
+        .values({ id: user.id, name: user.name || user.email, phone: "", birthdate: "" })
+        .onConflictDoNothing();
+      customer = await getCustomerForUser(user.id);
+    }
+    if (!customer) {
+      return { ok: false, message: "Complete seu cadastro antes de continuar." };
+    }
+    const typedPhone = onlyDigits(input.contact?.phone ?? "");
+    buyer = {
+      customerId: user.id,
+      name: customer.name,
+      email: user.email,
+      phone: customer.phone || typedPhone,
+    };
+  } else {
+    // Phone keyboards often leave a space after the e-mail's autocomplete.
+    const typed = input.contact;
+    const contact = checkoutContactSchema.safeParse(
+      typed ? { ...typed, email: String(typed.email ?? "").trim() } : {},
+    );
+    if (!contact.success) {
+      return {
+        ok: false,
+        contactInvalid: true,
+        message: contact.error.issues[0]?.message ?? "Confira seus dados.",
+      };
+    }
+    buyer = {
+      customerId: null,
+      name: contact.data.name,
+      email: contact.data.email.trim().toLowerCase(),
+      phone: onlyDigits(contact.data.phone),
+    };
   }
 
   // Sem CPF a etiqueta do Melhor Envio é recusada, e o pedido já pago
@@ -223,27 +254,38 @@ export async function createOrderAction(
 
   const db = getDb();
   const { addresses, orders, order_items } = schema;
-  const [{ existing }] = await db
-    .select({ existing: count() })
-    .from(addresses)
-    .where(eq(addresses.customer_id, user.id));
+  // Only an account keeps an address book; a guest's address lives in the
+  // order alone.
+  const existing = buyer.customerId
+    ? (
+        await db
+          .select({ existing: count() })
+          .from(addresses)
+          .where(eq(addresses.customer_id, buyer.customerId))
+      )[0].existing
+    : 0;
 
   const orderId = crypto.randomUUID();
   let orderNumber: number;
   try {
     // Address, order and items land together or not at all.
-    const [, created] = await runBatch(db, [
-      db.insert(addresses).values({
-        ...addressParsed.data,
-        customer_id: user.id,
-        is_default: existing === 0,
-      }),
+    const saveAddress = buyer.customerId
+      ? [
+          db.insert(addresses).values({
+            ...addressParsed.data,
+            customer_id: buyer.customerId,
+            is_default: existing === 0,
+          }),
+        ]
+      : [];
+    const results = await runBatch(db, [
+      ...saveAddress,
       db
         .insert(orders)
         .values({
           id: orderId,
           order_number: nextOrderNumber,
-          customer_id: user.id,
+          customer_id: buyer.customerId,
           status: "pending",
           subtotal,
           shipping,
@@ -268,9 +310,9 @@ export async function createOrderAction(
           // What the label is bought with; the panel suggests it first.
           shipping_service: chosenQuote ? String(chosenQuote.serviceId) : null,
           customer_snapshot: {
-            name: customer.name,
-            email: user.email,
-            phone: customer.phone,
+            name: buyer.name,
+            email: buyer.email,
+            phone: buyer.phone,
             document,
           },
         })
@@ -292,7 +334,8 @@ export async function createOrderAction(
       // No coupon use yet: it counts when the order is paid
       // (lib/coupons/usage.ts), so an abandoned payment spends nothing.
     ]);
-    orderNumber = (created as { order_number: number }[])[0].order_number;
+    const created = results[saveAddress.length] as { order_number: number }[];
+    orderNumber = created[0].order_number;
   } catch (error) {
     console.error("[createOrderAction]", error);
     return { ok: false, message: "Não foi possível criar o pedido." };
@@ -312,8 +355,8 @@ export async function createOrderAction(
       discount,
       couponCode,
       total,
-      customerName: customer.name,
-      customerEmail: user.email,
+      customerName: buyer.name,
+      customerEmail: buyer.email,
       items: revision.items.map((item) => ({
         name: item.name,
         qty: item.availableQty,

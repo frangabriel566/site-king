@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCpf, isValidCpf } from "@/lib/validations/cpf";
+import { checkoutContactSchema } from "@/lib/validations/checkout";
 import {
   Dialog,
   DialogContent,
@@ -28,7 +29,7 @@ import {
   createOrderAction,
   quoteCheckoutFreightAction,
 } from "@/lib/actions/checkout";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPhone } from "@/lib/format";
 import type { ShippingQuote } from "@/lib/shipping/melhor-envio";
 import { CHECKOUT_METHODS, type CheckoutMethod } from "@/lib/constants";
 import { cheapestFreight, freightCharge, shippingModeFor } from "@/lib/orders/summary";
@@ -37,13 +38,15 @@ import type { RevisedItem } from "@/lib/data/checkout";
 import { useBagCoupon } from "@/lib/hooks/use-bag-coupon";
 import { useCartStock } from "@/lib/hooks/use-cart-stock";
 
-type Step = 1 | 2 | 3 | 4;
+// Três passos, sem login obrigatório (como na Nuvemshop): o cliente
+// digita os dados, o endereço com o frete logo abaixo, e paga. Quem tem
+// conta pode entrar no passo 1 para preencher tudo de uma vez.
+type Step = 1 | 2 | 3;
 
 const STEP_LABELS: Record<Step, string> = {
   1: "Dados",
-  2: "Endereço",
-  3: "Frete",
-  4: "Pagamento",
+  2: "Entrega",
+  3: "Pagamento",
 };
 
 export function CheckoutWizard({
@@ -82,9 +85,11 @@ export function CheckoutWizard({
   const [revised, setRevised] = useState<RevisedItem[]>([]);
   const [revising, setRevising] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  // Set when the order failed because the session was gone: after signing
-  // in again the wizard returns to this step instead of starting over.
-  const [resumeStep, setResumeStep] = useState<Step | null>(null);
+  // "Já tenho cadastro": swaps the guest form for the sign-in tabs.
+  const [showLogin, setShowLogin] = useState(false);
+  const [contactTouched, setContactTouched] = useState(false);
+  const contactCheck = checkoutContactSchema.safeParse({ ...contact, email: contact.email.trim() });
+  const contactError = contactCheck.success ? null : (contactCheck.error.issues[0]?.message ?? null);
   // "Você tem cupom de desconto?" — asked once the shopper finishes,
   // instead of a field in the summary (pedido do dono da loja).
   const [couponAsk, setCouponAsk] = useState(false);
@@ -100,12 +105,10 @@ export function CheckoutWizard({
   useEffect(() => {
     getCheckoutContextAction().then((ctx) => {
       setAuthenticated(ctx.authenticated);
-      setContact({ name: ctx.name, email: ctx.email, phone: ctx.phone });
+      setContact({ name: ctx.name, email: ctx.email, phone: formatPhone(ctx.phone) });
       if (ctx.defaultAddress) setAddress(ctx.defaultAddress);
       setLoadingContext(false);
-      if (ctx.authenticated && step === 1) setStep(2);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // begin_checkout once the bag is known (it lives in localStorage, read
@@ -149,6 +152,15 @@ export function CheckoutWizard({
   const shipping = charge?.shipping ?? 0;
   const canPayOnline = onlineAvailable && charge !== null;
 
+  const cepReady = address.cep.replace(/\D/g, "").length === 8;
+  const addressComplete = Boolean(
+    cepReady &&
+      address.street &&
+      address.number &&
+      address.city &&
+      address.state,
+  );
+
   const quoteKey = `${address.cep.replace(/\D/g, "")}|${items
     .map((i) => `${i.variantId}:${i.qty}`)
     .join(",")}`;
@@ -178,9 +190,12 @@ export function CheckoutWizard({
   }
 
   useEffect(() => {
-    if (step === 3 && !revising && quotedFor !== quoteKey && !quoting) void loadQuotes();
+    // O frete aparece logo abaixo do endereço, assim que ele está completo.
+    if (step === 2 && cepReady && !revising && quotedFor !== quoteKey && !quoting) {
+      void loadQuotes();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, revising, quoteKey]);
+  }, [step, revising, quoteKey, cepReady]);
 
   function requestFinish() {
     // A coupon already applied (in the bag, or just now) needs no question.
@@ -195,6 +210,7 @@ export function CheckoutWizard({
     const result = await createOrderAction({
       address,
       document: cpf,
+      contact,
       method: canPayOnline ? checkoutMethod : "whatsapp",
       couponCode: coupon.applied?.code ?? undefined,
       freight:
@@ -212,11 +228,10 @@ export function CheckoutWizard({
       // fresh options.
       if (result.freightChanged) {
         setQuotedFor(null);
-        setStep(3);
+        setStep(2);
       }
-      if (result.signedOut) {
-        setAuthenticated(false);
-        setResumeStep(4);
+      if (result.contactInvalid) {
+        setContactTouched(true);
         setStep(1);
       }
       toast.error(result.message);
@@ -258,7 +273,7 @@ export function CheckoutWizard({
             side are wider than a 375px screen and pushed the whole page
             sideways. */}
         <ol className="mb-10 flex items-center gap-3 sm:gap-4">
-          {([1, 2, 3, 4] as Step[]).map((s) => (
+          {([1, 2, 3] as Step[]).map((s) => (
             <li key={s} aria-current={s === step ? "step" : undefined} className="flex items-center gap-2">
               <span
                 className={`flex size-7 items-center justify-center rounded-full border text-xs ${
@@ -293,7 +308,7 @@ export function CheckoutWizard({
             <h2 className="mb-6 text-xl font-bold text-fg">Seus dados</h2>
             {loadingContext ? (
               <p className="text-sm text-ink-muted">Carregando…</p>
-            ) : (
+            ) : showLogin && !authenticated ? (
               <div className="max-w-sm">
                 <AuthTabs
                   variant="embedded"
@@ -301,29 +316,118 @@ export function CheckoutWizard({
                     setLoadingContext(true);
                     getCheckoutContextAction().then((ctx) => {
                       setLoadingContext(false);
-                      // The form said "ok", but the server must actually see
-                      // the session — otherwise the shopper fills in four
-                      // steps only to be told to sign in at the very end.
                       if (!ctx.authenticated) {
                         toast.error(
-                          "Não conseguimos manter você conectado. Verifique se os cookies estão liberados e tente de novo.",
+                          "Não conseguimos manter você conectado. Continue sem cadastro, é só preencher seus dados.",
                         );
+                        setShowLogin(false);
                         return;
                       }
                       setAuthenticated(true);
-                      setContact({ name: ctx.name, email: ctx.email, phone: ctx.phone });
-                      // Keeps an address typed before a re-login.
+                      setShowLogin(false);
+                      setContact((prev) => ({
+                        name: ctx.name || prev.name,
+                        email: ctx.email || prev.email,
+                        phone: ctx.phone ? formatPhone(ctx.phone) : prev.phone,
+                      }));
                       if (ctx.defaultAddress) {
                         const saved = ctx.defaultAddress;
                         setAddress((prev) => (prev.cep ? prev : saved));
                       }
-                      // Back from a lost session: straight to where they were.
-                      setStep(resumeStep ?? 2);
-                      setResumeStep(null);
                     });
                   }}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowLogin(false)}
+                  className="mt-6 text-sm text-ink-muted underline underline-offset-4 hover:text-fg"
+                >
+                  Continuar sem cadastro
+                </button>
               </div>
+            ) : (
+              <form
+                className="flex max-w-sm flex-col gap-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setContactTouched(true);
+                  if (contactCheck.success && cpfValid) setStep(2);
+                }}
+              >
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="checkout-email">E-mail</Label>
+                  <Input
+                    id="checkout-email"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    placeholder="seuemail@exemplo.com"
+                    value={contact.email}
+                    readOnly={authenticated}
+                    onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+                  />
+                  <p className="text-xs text-ink-muted">Enviamos a confirmação do pedido para este e-mail.</p>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="checkout-name">Nome completo</Label>
+                  <Input
+                    id="checkout-name"
+                    autoComplete="name"
+                    value={contact.name}
+                    onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="checkout-phone">Celular / WhatsApp</Label>
+                  <Input
+                    id="checkout-phone"
+                    type="tel"
+                    autoComplete="tel-national"
+                    inputMode="numeric"
+                    placeholder="(00) 00000-0000"
+                    value={contact.phone}
+                    onChange={(e) => setContact((c) => ({ ...c, phone: formatPhone(e.target.value) }))}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="checkout-cpf">CPF</Label>
+                  <Input
+                    id="checkout-cpf"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => setCpf(formatCpf(e.target.value))}
+                    aria-invalid={cpf.length === 14 && !cpfValid}
+                  />
+                  <p className="text-xs text-ink-muted">
+                    {cpf.length === 14 && !cpfValid
+                      ? "CPF inválido. Confira os números."
+                      : "Necessário para a nota e a etiqueta de envio."}
+                  </p>
+                </div>
+                {contactTouched && (contactError || !cpfValid) && (
+                  <p className="text-sm text-red-600" role="alert">
+                    {contactError ?? "Informe um CPF válido."}
+                  </p>
+                )}
+                <Button type="submit" size="xl">
+                  Continuar
+                </Button>
+                {!authenticated && (
+                  <p className="text-sm text-ink-muted">
+                    Já tem cadastro?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowLogin(true)}
+                      className="text-fg underline underline-offset-4"
+                    >
+                      Entrar
+                    </button>{" "}
+                    (opcional)
+                  </p>
+                )}
+              </form>
             )}
           </div>
         )}
@@ -331,25 +435,65 @@ export function CheckoutWizard({
         {step === 2 && (
           <div>
             <h2 className="mb-6 text-xl font-bold text-fg">Endereço de entrega</h2>
-            <div className="mb-6">
-              <Label htmlFor="checkout-cpf">CPF do destinatário</Label>
-              <Input
-                id="checkout-cpf"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="000.000.000-00"
-                value={cpf}
-                onChange={(e) => setCpf(formatCpf(e.target.value))}
-                aria-invalid={cpf.length === 14 && !cpfValid}
-                className="mt-2"
-              />
-              <p className="mt-1 text-xs text-ink-muted">
-                {cpf.length === 14 && !cpfValid
-                  ? "CPF inválido. Confira os números."
-                  : "Exigido pelos Correios e transportadoras para emitir a etiqueta de envio."}
-              </p>
-            </div>
             <AddressFields value={address} onChange={setAddress} idPrefix="checkout" />
+
+            <div className="mt-10">
+              <h3 className="mb-4 text-base font-bold text-fg">Frete</h3>
+              {!cepReady ? (
+                <p className="text-sm text-ink-muted">
+                  Digite o CEP para ver as opções de entrega.
+                </p>
+              ) : quoting || revising ? (
+                <p className="text-sm text-ink-muted">Calculando o frete para o CEP {address.cep}…</p>
+              ) : quoteError ? (
+                <div className="rounded-lg border border-line p-4 text-sm">
+                  <p className="text-fg">{quoteError}</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadQuotes()}>
+                    Tentar de novo
+                  </Button>
+                </div>
+              ) : quotes ? (
+                <div className="flex flex-col gap-3" role="radiogroup" aria-label="Opções de frete">
+                  {quotes.map((quote) => {
+                    const price = freightCharge(quotes, quote.serviceId, freeShippingApplies);
+                    const selected = serviceId === quote.serviceId;
+                    return (
+                      <label
+                        key={quote.serviceId}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 text-sm transition-colors duration-150 ease-out ${
+                          selected ? "border-fg" : "border-line hover:border-ink-muted"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="freight-option"
+                          checked={selected}
+                          onChange={() => setServiceId(quote.serviceId)}
+                          className="accent-fg"
+                        />
+                        <span className="min-w-0 flex-1">
+                          {[quote.company, quote.name].filter(Boolean).join(" ")}
+                          <span className="block text-xs text-ink-muted">
+                            Até {quote.deliveryDays} {quote.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem
+                          </span>
+                        </span>
+                        <span
+                          className={
+                            price?.shippingMode === "free" ? "font-semibold text-buy" : "font-semibold text-fg"
+                          }
+                        >
+                          {price?.shippingMode === "free" ? "Grátis" : formatCurrency(price?.shipping ?? quote.price)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {freeShippingApplies && quotes.length > 1 && (
+                    <p className="text-xs text-ink-muted">O frete grátis vale para a opção mais barata.</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
             <div className="mt-8 flex gap-3">
               <Button variant="outline" size="lg" onClick={() => setStep(1)}>
                 Voltar
@@ -357,78 +501,15 @@ export function CheckoutWizard({
               <Button
                 size="lg"
                 onClick={() => setStep(3)}
-                disabled={!cpfValid || !address.cep || !address.street || !address.number || !address.city || !address.state}
+                disabled={!addressComplete || !charge || quoting || quotedFor !== quoteKey}
               >
-                Continuar
+                Ir para o pagamento
               </Button>
             </div>
           </div>
         )}
 
         {step === 3 && (
-          <div>
-            <h2 className="mb-6 text-xl font-bold text-fg">Frete</h2>
-            {quoting || revising ? (
-              <p className="text-sm text-ink-muted">Calculando o frete para o CEP {address.cep}…</p>
-            ) : quoteError ? (
-              <div className="rounded-lg border border-line p-4 text-sm">
-                <p className="text-fg">{quoteError}</p>
-                <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadQuotes()}>
-                  Tentar de novo
-                </Button>
-              </div>
-            ) : quotes ? (
-              <div className="flex flex-col gap-3" role="radiogroup" aria-label="Opções de frete">
-                {quotes.map((quote) => {
-                  const price = freightCharge(quotes, quote.serviceId, freeShippingApplies);
-                  const selected = serviceId === quote.serviceId;
-                  return (
-                    <label
-                      key={quote.serviceId}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 text-sm transition-colors duration-150 ease-out ${
-                        selected ? "border-fg" : "border-line hover:border-ink-muted"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="freight-option"
-                        checked={selected}
-                        onChange={() => setServiceId(quote.serviceId)}
-                        className="accent-fg"
-                      />
-                      <span className="min-w-0 flex-1">
-                        {[quote.company, quote.name].filter(Boolean).join(" ")}
-                        <span className="block text-xs text-ink-muted">
-                          Até {quote.deliveryDays} {quote.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem
-                        </span>
-                      </span>
-                      <span
-                        className={
-                          price?.shippingMode === "free" ? "font-semibold text-buy" : "font-semibold text-fg"
-                        }
-                      >
-                        {price?.shippingMode === "free" ? "Grátis" : formatCurrency(price?.shipping ?? quote.price)}
-                      </span>
-                    </label>
-                  );
-                })}
-                {freeShippingApplies && quotes.length > 1 && (
-                  <p className="text-xs text-ink-muted">O frete grátis vale para a opção mais barata.</p>
-                )}
-              </div>
-            ) : null}
-            <div className="mt-8 flex gap-3">
-              <Button variant="outline" size="lg" onClick={() => setStep(2)}>
-                Voltar
-              </Button>
-              <Button size="lg" onClick={() => setStep(4)} disabled={!charge || quoting}>
-                Continuar
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
           <div>
             <h2 className="mb-6 text-xl font-bold text-fg">Pagamento</h2>
 
@@ -486,7 +567,7 @@ export function CheckoutWizard({
             )}
 
             <div className="mt-8 flex gap-3">
-              <Button variant="outline" size="lg" onClick={() => setStep(3)}>
+              <Button variant="outline" size="lg" onClick={() => setStep(2)}>
                 Voltar
               </Button>
               <Button
@@ -539,7 +620,7 @@ export function CheckoutWizard({
         subtotal={subtotal}
         shippingMode={shippingMode}
         shipping={shipping}
-        shippingPending={charge ? undefined : "calculado no passo Frete"}
+        shippingPending={charge ? undefined : "calculado na entrega"}
         coupon={coupon}
       />
     </div>

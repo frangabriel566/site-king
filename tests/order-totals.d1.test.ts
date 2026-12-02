@@ -271,6 +271,50 @@ describe("a conta de admin no checkout", () => {
   });
 });
 
+describe("checkout sem login (visitante)", () => {
+  const base = {
+    address: ADDRESS,
+    document: CPF,
+    method: "whatsapp" as const,
+    freight: { serviceId: 1, expectedPrice: 25.5 },
+    items: [{ variantId: V1, qty: 1 }],
+  };
+
+  it("cria o pedido sem conta, com os dados digitados no pedido e sem endereço salvo", async () => {
+    state.userId = null;
+    const result = await createOrderAction({
+      ...base,
+      contact: { name: "Maria Visitante", email: "Maria@Teste.com ", phone: "(86) 99999-1234" },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const order = await recorded(result.orderId);
+    expect(order.customer_id).toBeNull();
+    expect(order.customer_snapshot).toMatchObject({
+      name: "Maria Visitante",
+      email: "maria@teste.com",
+      phone: "86999991234",
+    });
+    state.userId = CUSTOMER;
+  });
+
+  it("recusa visitante sem nome, e-mail ou telefone válido e volta para o passo Dados", async () => {
+    state.userId = null;
+    for (const contact of [
+      undefined,
+      { name: "", email: "a@b.com", phone: "86999991234" },
+      { name: "Ana Souza", email: "sem-arroba", phone: "86999991234" },
+      { name: "Ana Souza", email: "a@b.com", phone: "123" },
+    ]) {
+      const result = await createOrderAction({ ...base, contact });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.contactInvalid).toBe(true);
+    }
+    state.userId = CUSTOMER;
+  });
+});
+
 describe("migration 0007 on orders that already existed", () => {
   it("marks WhatsApp orders a combinar (or free by coupon) and checkout orders with no freight free", async () => {
     const db = state.db;

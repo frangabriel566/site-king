@@ -22,7 +22,12 @@ export const REPORT_SERIES = {
   loja: { label: "Loja física", color: "#9AA0A8" },
 } as const;
 
+/** `back`: how many days before today the period ends — the single-day
+ * ranges (hoje, ontem, anteontem) are for closing the till of that day. */
 export const REPORT_RANGES = {
+  hoje: { label: "Hoje", days: 1, months: 0, back: 0 },
+  ontem: { label: "Ontem", days: 1, months: 0, back: 1 },
+  anteontem: { label: "Anteontem", days: 1, months: 0, back: 2 },
   "7d": { label: "1 semana", days: 7, months: 0 },
   "3m": { label: "3 meses", days: 0, months: 3 },
   "6m": { label: "6 meses", days: 0, months: 6 },
@@ -83,7 +88,9 @@ export function resolveReportPeriod(
   const source: ReportSource = isReportSource(params.origem) ? params.origem : "todos";
   const range: ReportRange = isReportRange(params.periodo) ? params.periodo : "7d";
   const spec = REPORT_RANGES[range];
-  const today = localToday(now);
+  const back = "back" in spec ? spec.back : 0;
+  // The last day shown: today, or ontem/anteontem for a past till.
+  const today = shiftDay(localToday(now), -back);
   const tomorrow = shiftDay(today, 1);
 
   let firstDay: string;
@@ -118,7 +125,7 @@ export function resolveReportPeriod(
     range,
     start: localDayStart(firstDay).toISOString(),
     end: localDayStart(tomorrow).toISOString(),
-    label: `${br(firstDay)} a ${br(today)}`,
+    label: firstDay === today ? br(today) : `${br(firstDay)} a ${br(today)}`,
     buckets,
     bucketFormat: spec.days > 0 ? "%Y-%m-%d" : "%Y-%m",
   };

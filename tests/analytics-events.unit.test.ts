@@ -286,7 +286,7 @@ describe("consent", () => {
     expect(consent[2]).toMatchObject({ analytics_storage: "denied", ad_storage: "denied" });
     expect(layer[1]).toMatchObject({ event: "gtm.js" });
     expect(layer).toHaveLength(2);
-    expect(appended).toEqual([{ src: "https://www.googletagmanager.com/gtm.js?id=GTM-WZ64DZLP", async: true }]);
+    expect(appended).toEqual([{ src: "https://www.googletagmanager.com/gtm.js?id=GTM-PG7DW73X", async: true }]);
   });
 
   it("a returning visitor who accepted starts granted", async () => {

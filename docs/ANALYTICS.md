@@ -16,7 +16,7 @@ O painel nunca mostra número inventado: sem GA4 configurado (ou com erro),
 os cartões do GA4 mostram “—” e um aviso explica o motivo. Clique no
 WhatsApp nunca conta como venda.
 
-## Eventos (dataLayer → GTM-WZ64DZLP → GA4 G-NPKKW846TD)
+## Eventos (dataLayer → GTM-PG7DW73X → GA4 G-NPKKW846TD)
 
 | Evento | Quando | Onde no código |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ pedido — nada de nome, e-mail, telefone, CPF ou endereço.
 
 ### 1. GTM — fazer os eventos chegarem ao GA4
 
-1. tagmanager.google.com → contêiner **GTM-WZ64DZLP** → Administrador →
+1. tagmanager.google.com → contêiner **GTM-PG7DW73X** → Administrador →
    **Importar contêiner** → arquivo `docs/gtm/king-store-eventos.json` →
    espaço de trabalho atual → **Mesclar** → **Renomear tags, acionadores e
    variáveis conflitantes**.

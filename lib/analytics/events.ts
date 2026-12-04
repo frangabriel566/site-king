@@ -1,6 +1,6 @@
 /**
  * The store's analytics events, pushed to the GTM dataLayer
- * (GTM-WZ64DZLP → GA4 G-NPKKW846TD).
+ * (GTM-PG7DW73X → GA4 G-NPKKW846TD).
  *
  * Names and shapes follow GA4's recommended e-commerce events, so the
  * GA4 Event tag in GTM can forward them with "Send Ecommerce data" on and

@@ -18,7 +18,7 @@ import { COOKIE_CONSENT_KEY } from "@/lib/constants";
  * Google tag inside GTM does that, once).
  */
 
-export const GTM_ID = "GTM-WZ64DZLP";
+export const GTM_ID = "GTM-PG7DW73X";
 
 const GRANTED = {
   analytics_storage: "granted",

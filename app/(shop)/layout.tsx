@@ -91,7 +91,7 @@ export default async function ShopLayout({
         {/* Before <Header>, so it is listening by the time the header it
             covers has even been parsed. */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_TAP }} />
-        {/* Google Tag Manager (GTM-WZ64DZLP). Só na loja: o painel admin
+        {/* Google Tag Manager (GTM-PG7DW73X). Só na loja: o painel admin
             não carrega, para os acessos internos não entrarem nas métricas.
             Inline e não next/script: roda enquanto o HTML é lido, antes da
             hidratação. Com afterInteractive, o view_item da página de

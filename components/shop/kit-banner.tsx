@@ -62,7 +62,7 @@ export function KitBanner({
         {image && (
           <Link
             href={`/produto/${kit.slug}`}
-            className="relative aspect-[4/5] min-w-0 flex-[1_1_300px] overflow-hidden rounded-xl border border-line bg-black md:aspect-[16/10]"
+            className="relative aspect-[4/5] min-w-0 flex-[1_1_300px] overflow-hidden rounded-xl border border-line bg-white md:max-w-[440px]"
           >
             <SafeImage
               src={image.url}

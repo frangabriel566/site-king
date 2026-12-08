@@ -119,8 +119,8 @@ export function FreightCalculator({
                   até {quote.deliveryDays} dia{quote.deliveryDays === 1 ? "" : "s"} úteis
                 </span>
               </span>
-              <span className="shrink-0 font-semibold text-price">
-                {formatCurrency(quote.price)}
+              <span className={`shrink-0 font-semibold ${quote.price <= 0 ? "text-buy" : "text-price"}`}>
+                {quote.price <= 0 ? "Grátis" : formatCurrency(quote.price)}
               </span>
             </li>
           ))}

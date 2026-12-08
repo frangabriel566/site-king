@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronDown, Plus, Settings, X } from "lucide-react";
+import { ChevronDown, Plus, ScanBarcode, Settings, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +21,18 @@ import type { ProductStatus } from "@/lib/database.types";
 
 const NEW_BRAND_VALUE = "__new_brand__";
 const NO_BRAND_VALUE = "__no_brand__";
+
+/** The barcode reader types the code and presses Enter: Enter must not
+ * submit the product form — it jumps to the next SKU field instead, so a
+ * whole grade can be scanned in a row. */
+function scannerEnter(event: ReactKeyboardEvent<HTMLInputElement>) {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  const fields = Array.from(document.querySelectorAll<HTMLInputElement>("[data-sku-input]"));
+  const next = fields[fields.indexOf(event.currentTarget) + 1];
+  if (next) next.focus();
+  else event.currentTarget.blur();
+}
 
 export function ProductAdvancedSettings({
   open,
@@ -247,13 +259,20 @@ export function ProductAdvancedSettings({
         <AttributesEditor rows={attributeRows} onChange={onAttributeRowsChange} />
 
         <div className="flex flex-col gap-2">
-          <Label>SKU</Label>
+          <Label>SKU / código de barras</Label>
+          <p className="-mt-1 flex items-start gap-1.5 text-xs text-ink-muted">
+            <ScanBarcode className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            A peça veio com código de barras? Clique no campo e bipe a etiqueta com o leitor.
+            Sem etiqueta, deixe o código gerado e imprima a folha de códigos em Produtos.
+          </p>
           {singlePiece ? (
             <div className="sm:max-w-xs">
               <Input
                 id="simple-sku"
                 value={simpleSku}
                 onChange={(e) => onSimpleSkuChange(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                onKeyDown={scannerEnter}
                 placeholder="Gerado pelo slug do produto"
                 className="h-10"
               />
@@ -289,6 +308,9 @@ export function ProductAdvancedSettings({
                       <Input
                         value={variant.sku}
                         onChange={(e) => onVariantSkuChange(variant.clientId, e.target.value)}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onKeyDown={scannerEnter}
+                        data-sku-input
                         aria-label={`SKU de ${
                           isColorlessVariant(variant.color) ? "" : `${variant.color} `
                         }${variant.size}`}

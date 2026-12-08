@@ -290,7 +290,7 @@ export function StoreSaleForm({
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
             <ScanBarcode className="size-3.5" aria-hidden="true" />
-            Com leitor de código de barras, leia o SKU: a peça entra direto na venda.
+            Com o leitor, bipe a etiqueta da peça ou o código da folha de códigos: a peça entra direto na venda.
           </p>
 
           {searched && results.length === 0 && (

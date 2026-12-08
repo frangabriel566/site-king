@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SafeImage } from "@/components/shop/safe-image";
-import { Plus, Pencil, AlertTriangle } from "lucide-react";
+import { Plus, Pencil, AlertTriangle, ScanBarcode } from "lucide-react";
 import { getAllProductsAdmin, type AdminProductListItem } from "@/lib/data/products";
 import { PRODUCT_SECTIONS, SECTION_LABEL, isProductSection, type ProductSection } from "@/lib/sections";
 import { formatCurrency } from "@/lib/format";
@@ -83,11 +83,18 @@ export default async function AdminProductsPage({
           <p className="text-label mb-2">Painel</p>
           <h1 className="text-heading text-3xl">Produtos</h1>
         </div>
-        <Button asChild size="lg">
-          <Link href="/admin/produtos/novo">
-            <Plus className="size-4" /> Novo produto
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="lg" variant="outline">
+            <Link href="/admin/imprimir/codigos" target="_blank">
+              <ScanBarcode className="size-4" /> Folha de códigos
+            </Link>
+          </Button>
+          <Button asChild size="lg">
+            <Link href="/admin/produtos/novo">
+              <Plus className="size-4" /> Novo produto
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <nav aria-label="Filtrar por seção" className="mb-5 flex flex-wrap gap-2">

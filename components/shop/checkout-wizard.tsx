@@ -587,33 +587,38 @@ export function CheckoutWizard({
       </div>
 
       <Dialog open={couponAsk} onOpenChange={setCouponAsk}>
-        <DialogContent className="storefront-theme bg-card text-fg sm:max-w-md">
+        <DialogContent
+          className="storefront-theme bg-card text-fg sm:max-w-md"
+          // No focus on the coupon box when this opens: on a phone the
+          // keyboard came up and covered the finish button, and shoppers
+          // without a coupon tapped around it and lost the checkout.
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>Você tem cupom de desconto?</DialogTitle>
-            <DialogDescription>Se tiver, adicione aqui antes de finalizar.</DialogDescription>
+            <DialogDescription>Se não tiver, é só finalizar.</DialogDescription>
           </DialogHeader>
-          <CouponField coupon={coupon} />
-          <div className="mt-2 flex flex-col gap-2">
-            {coupon.applied ? (
-              <Button
-                size="lg"
-                className="w-full bg-buy text-on-buy hover:bg-buy-hover"
-                onClick={() => void handleFinish()}
-                disabled={submitting}
-              >
-                Finalizar com o cupom
-              </Button>
-            ) : (
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full"
-                onClick={() => void handleFinish()}
-                disabled={submitting || coupon.loading}
-              >
-                Não tenho cupom, finalizar
-              </Button>
-            )}
+          {coupon.applied ? (
+            <Button
+              size="lg"
+              className="h-12 w-full bg-buy text-base text-on-buy hover:bg-buy-hover"
+              onClick={() => void handleFinish()}
+              disabled={submitting}
+            >
+              Finalizar com o cupom
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              className="h-12 w-full bg-buy text-base text-on-buy hover:bg-buy-hover"
+              onClick={() => void handleFinish()}
+              disabled={submitting || coupon.loading}
+            >
+              Não tenho cupom, finalizar pedido
+            </Button>
+          )}
+          <div className="border-t border-line pt-4">
+            <CouponField coupon={coupon} />
           </div>
         </DialogContent>
       </Dialog>

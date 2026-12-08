@@ -77,7 +77,7 @@ export function ProductDisplaySettings({
         <legend className="mb-1 text-sm font-medium text-fg">Onde exibir no site</legend>
         <p className="-mt-1 text-xs text-ink-muted">
           Cada vitrine da home mostra só os produtos marcados para ela. Marque nenhuma,
-          uma ou várias. Na ordem, 1 aparece primeiro; em branco, depois dos numerados
+          uma ou várias. Na ordem, 1 aparece primeiro e o número encaixa o produto naquela posição (os de depois descem um lugar); em branco, depois dos numerados
           (os mais novos primeiro).
         </p>
         <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">

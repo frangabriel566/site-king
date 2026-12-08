@@ -13,6 +13,7 @@ import { roundMoney } from "@/lib/money";
 import { searchTextFor } from "@/lib/catalog/search-index";
 import { releaseImages, removedUrls } from "@/lib/media/images";
 import { deleteProduct, productImageUrls } from "@/lib/products/delete";
+import { shelfReorderStatements } from "@/lib/products/shelf-order";
 
 export type ActionResult = { status: "idle" | "error" | "success"; message?: string };
 
@@ -269,6 +270,9 @@ export async function createProductAction(
 
   const productId = crypto.randomUUID();
   const { images, variants, sections } = childRows(productId, data);
+  // "Ordem" pushes the products already at that place one step down.
+  const shelf = await shelfReorderStatements(db, productId, data.sections, []);
+  for (const row of sections) row.position = shelf.positions.get(row.section) ?? null;
   try {
     // Product, photos and variants in one transaction: a variant that fails
     // no longer leaves a half-saved product behind.
@@ -277,6 +281,7 @@ export async function createProductAction(
       ...insertChunks(db, product_images, images),
       ...insertChunks(db, product_variants, variants),
       ...insertChunks(db, product_sections, sections),
+      ...shelf.statements,
     ]);
   } catch (error) {
     return { status: "error", message: friendlyDbError(error) };
@@ -316,6 +321,19 @@ export async function updateProductAction(
   if (conflict) return { status: "error", message: conflict };
 
   const { images, sections } = childRows(id, data);
+  // "Ordem" works like moving a card: typing 6 puts it right after the 5th,
+  // and the rest of that shelf moves one step down (lib/products/shelf-order).
+  const sectionsBefore = await db
+    .select({ section: product_sections.section })
+    .from(product_sections)
+    .where(eq(product_sections.product_id, id));
+  const shelf = await shelfReorderStatements(
+    db,
+    id,
+    data.sections,
+    sectionsBefore.map((row) => row.section),
+  );
+  for (const row of sections) row.position = shelf.positions.get(row.section) ?? null;
   // What the product points at now, to let go of what this save drops.
   const imagesBefore = await productImageUrls(db, id);
   // Variants are carried over in place — same ids for the same variants —
@@ -346,6 +364,7 @@ export async function updateProductAction(
       // product: what the panel shows checked is exactly what is saved.
       db.delete(product_sections).where(eq(product_sections.product_id, id)),
       ...insertChunks(db, product_sections, sections),
+      ...shelf.statements,
     ]);
   } catch (error) {
     return { status: "error", message: friendlyDbError(error) };

@@ -8,6 +8,7 @@ import { analyticsItemFromOrderLine } from "@/lib/analytics/items";
 import { formatCurrency, formatDateTime, formatVariantLabel } from "@/lib/format";
 import { orderSummaryLines, summaryFromOrder } from "@/lib/orders/summary";
 import { syncOrderPayment } from "@/lib/payments/sync";
+import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
 export const metadata: Metadata = { title: "Pedido" };
 
@@ -51,7 +52,7 @@ export default async function OrderConfirmationPage({
     state?: string;
     cep?: string;
     /** The Melhor Envio option picked at the checkout. */
-    freight?: { name: string; company: string; days: number } | null;
+    freight?: { service_id?: number; name: string; company: string; days: number } | null;
   } | null;
 
   return (
@@ -138,8 +139,9 @@ export default async function OrderConfirmationPage({
               {address.freight && (
                 <>
                   <br />
-                  Envio: {[address.freight.company, address.freight.name].filter(Boolean).join(" ")} — até{" "}
-                  {address.freight.days} {address.freight.days === 1 ? "dia útil" : "dias úteis"} após a postagem
+                  {isLocalDelivery(address.freight.service_id)
+                    ? "Envio: entrega local pela loja (frete grátis)"
+                    : `Envio: ${[address.freight.company, address.freight.name].filter(Boolean).join(" ")} — até ${address.freight.days} ${address.freight.days === 1 ? "dia útil" : "dias úteis"} após a postagem`}
                 </>
               )}
             </p>

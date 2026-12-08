@@ -5,6 +5,7 @@ import { Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatCep, formatCurrency } from "@/lib/format";
+import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
 export type FreightQuote = {
   serviceId: number;
@@ -116,7 +117,9 @@ export function FreightCalculator({
                   {quote.company} {quote.name}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  até {quote.deliveryDays} dia{quote.deliveryDays === 1 ? "" : "s"} úteis
+                  {isLocalDelivery(quote.serviceId)
+                    ? "Entregue pela loja"
+                    : `até ${quote.deliveryDays} dia${quote.deliveryDays === 1 ? "" : "s"} úteis`}
                 </span>
               </span>
               <span className={`shrink-0 font-semibold ${quote.price <= 0 ? "text-buy" : "text-price"}`}>

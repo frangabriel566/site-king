@@ -16,7 +16,7 @@ import {
   toQuoteItems,
   type PackageLine,
 } from "@/lib/shipping/package";
-import { applyFreeShippingCep } from "@/lib/shipping/free-ceps";
+import { isFreeShippingCep, localDeliveryQuote } from "@/lib/shipping/free-ceps";
 
 export type FreightQuoteResult =
   | { ok: true; cep: string; quotes: ShippingQuote[] }
@@ -52,6 +52,11 @@ export async function quoteFreight(
       source: "destination_cep",
       error: "CEP de entrega inválido. Use os 8 dígitos, ex.: 01310-100.",
     };
+  }
+
+  // The store delivers these CEPs itself, free: no carrier, no label.
+  if (isFreeShippingCep(cep) && items.length > 0) {
+    return { ok: true, cep, quotes: [localDeliveryQuote()] };
   }
 
   const settings = await getSiteSettings();
@@ -125,7 +130,7 @@ export async function quoteFreight(
     if (quotes.length === 0) {
       return { ok: false, status: 404, error: "Nenhuma transportadora atende esse CEP." };
     }
-    return { ok: true, cep, quotes: applyFreeShippingCep(cep, quotes) };
+    return { ok: true, cep, quotes };
   } catch (cause) {
     if (cause instanceof MissingPackageSpecError) {
       // The shopper cannot act on which product is missing a weight, and

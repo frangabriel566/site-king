@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyFreeShippingCep, isFreeShippingCep } from "@/lib/shipping/free-ceps";
+import { isFreeShippingCep, isLocalDelivery, localDeliveryQuote } from "@/lib/shipping/free-ceps";
 
-describe("frete grátis por CEP", () => {
+describe("frete grátis por CEP (entrega local)", () => {
   it("reconhece o CEP de Porto-PI, com ou sem traço", () => {
     expect(isFreeShippingCep("64145-000")).toBe(true);
     expect(isFreeShippingCep("64145000")).toBe(true);
@@ -13,15 +13,12 @@ describe("frete grátis por CEP", () => {
     expect(isFreeShippingCep("64100-000", ["64000000-64099999"])).toBe(false);
   });
 
-  it("zera só a opção mais barata", () => {
-    const quotes = [
-      { serviceId: 1, price: 30 },
-      { serviceId: 2, price: 18 },
-    ];
-    expect(applyFreeShippingCep("64145-000", quotes)).toEqual([
-      { serviceId: 1, price: 30 },
-      { serviceId: 2, price: 0 },
-    ]);
-    expect(applyFreeShippingCep("01310-100", quotes)).toBe(quotes);
+  it("a entrega local sai grátis e não é serviço do Melhor Envio", () => {
+    const quote = localDeliveryQuote();
+    expect(quote.price).toBe(0);
+    expect(isLocalDelivery(quote.serviceId)).toBe(true);
+    expect(isLocalDelivery("0")).toBe(true);
+    expect(isLocalDelivery("1")).toBe(false);
+    expect(isLocalDelivery(null)).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ import { SyncPaymentButton } from "./sync-payment-button";
 import { formatCpf } from "@/lib/validations/cpf";
 import { RecoveryWhatsAppButton } from "@/components/admin/recovery-whatsapp-button";
 import { isRecoverableOrder } from "@/lib/orders/recovery-message";
+import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
 export const metadata: Metadata = { title: "Pedido — Painel" };
 
@@ -27,8 +28,10 @@ export default async function AdminOrderDetailPage({
   const photos = await getOrderItemPhotos(order.order_items);
   // Without Melhor Envio every quote and label fails; a label already
   // bought is still shown.
+  // Local delivery (free CEP) is taken by the store itself: no label.
   const showLabel =
-    (await getSalesMode(settings)).melhorEnvioActive || Boolean(order.melhorenvio_order_id);
+    Boolean(order.melhorenvio_order_id) ||
+    ((await getSalesMode(settings)).melhorEnvioActive && !isLocalDelivery(order.shipping_service));
 
   const snapshot = order.customer_snapshot as {
     name?: string;
@@ -45,7 +48,7 @@ export default async function AdminOrderDetailPage({
     state?: string;
     cep?: string;
     /** The Melhor Envio option picked at the checkout. */
-    freight?: { name: string; company: string; days: number } | null;
+    freight?: { service_id?: number; name: string; company: string; days: number } | null;
   } | null;
 
   return (
@@ -139,8 +142,9 @@ export default async function AdminOrderDetailPage({
                   {address.freight && (
                     <>
                       <br />
-                      Envio: {[address.freight.company, address.freight.name].filter(Boolean).join(" ")} — até{" "}
-                      {address.freight.days} {address.freight.days === 1 ? "dia útil" : "dias úteis"} após a postagem
+                      {isLocalDelivery(address.freight.service_id)
+                        ? "Envio: entrega local pela loja (frete grátis)"
+                        : `Envio: ${[address.freight.company, address.freight.name].filter(Boolean).join(" ")} — até ${address.freight.days} ${address.freight.days === 1 ? "dia útil" : "dias úteis"} após a postagem`}
                     </>
                   )}
                 </p>

@@ -37,6 +37,7 @@ import { useShopConfig } from "@/components/shop/shop-config-provider";
 import type { RevisedItem } from "@/lib/data/checkout";
 import { useBagCoupon } from "@/lib/hooks/use-bag-coupon";
 import { useCartStock } from "@/lib/hooks/use-cart-stock";
+import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
 // Três passos, sem login obrigatório (como na Nuvemshop): o cliente
 // digita os dados, o endereço com o frete logo abaixo, e paga. Quem tem
@@ -474,7 +475,9 @@ export function CheckoutWizard({
                         <span className="min-w-0 flex-1">
                           {[quote.company, quote.name].filter(Boolean).join(" ")}
                           <span className="block text-xs text-ink-muted">
-                            Até {quote.deliveryDays} {quote.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem
+                            {isLocalDelivery(quote.serviceId)
+                              ? "Entregue pela loja, sem custo"
+                              : `Até ${quote.deliveryDays} ${quote.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem`}
                           </span>
                         </span>
                         <span

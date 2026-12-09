@@ -173,11 +173,13 @@ export function ProductForm({
   const [status, setStatus] = useState<ProductStatus>(product?.status ?? "draft");
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [position, setPosition] = useState(String(product?.position ?? 0));
+  // Blank measurements start with the store's usual package (300 g,
+  // 20 × 15 × 3 cm), so a new product is ready for the Melhor Envio as is.
   const [pkg, setPkg] = useState<PackageDraft>({
-    weightGrams: product?.weight_grams != null ? String(product.weight_grams) : "",
-    lengthCm: product?.length_cm != null ? String(product.length_cm) : "",
-    widthCm: product?.width_cm != null ? String(product.width_cm) : "",
-    heightCm: product?.height_cm != null ? String(product.height_cm) : "",
+    weightGrams: String(product?.weight_grams ?? 300),
+    lengthCm: String(product?.length_cm ?? 20),
+    widthCm: String(product?.width_cm ?? 15),
+    heightCm: String(product?.height_cm ?? 3),
   });
   // "" and "abc" both have to reach the schema as null, not NaN: the
   // publish gate reports a missing measurement, coercion would report a

@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { schema, type Db } from "@/lib/db";
 import type { ProductSection } from "@/lib/sections";
 
-const { product_sections } = schema;
+const { product_sections, products } = schema;
 
 export type ShelfEntry = { product_id: string; position: number };
 
@@ -49,6 +49,10 @@ export async function shelfReorderStatements(
   const touched = [...new Set<ProductSection>([...sectionsBefore, ...wanted.map((w) => w.section)])];
   if (touched.length === 0) return { statements: [], positions };
 
+  // Every product on these shelves, in the order the site shows them:
+  // numbered first (1, 2, 3…), then the blank ones, newest first. Blank
+  // ones count as places too — typing 6 means "6th card on the site",
+  // even when the cards before it were never numbered.
   const rows = await db
     .select({
       product_id: product_sections.product_id,
@@ -56,21 +60,32 @@ export async function shelfReorderStatements(
       position: product_sections.position,
     })
     .from(product_sections)
+    .innerJoin(products, eq(products.id, product_sections.product_id))
     .where(
       and(
         inArray(product_sections.section, touched),
         ne(product_sections.product_id, productId),
-        isNotNull(product_sections.position),
+        isNull(products.deleted_at),
+        // Only what the site shows: a hidden (inactive) product is not a place.
+        eq(products.status, "active"),
       ),
     )
-    .orderBy(asc(product_sections.section), asc(product_sections.position));
+    .orderBy(
+      asc(product_sections.section),
+      sql`${product_sections.position} is null`,
+      asc(product_sections.position),
+      desc(products.created_at),
+    );
 
   const statements: BatchItem<"sqlite">[] = [];
   for (const section of touched) {
+    const mine = positions.get(section) ?? null;
+    // Without a number of its own, this product only leaves a gap among the
+    // numbered ones; the blank ones stay blank.
     const others = rows
-      .filter((row) => row.section === section)
+      .filter((row) => row.section === section && (mine !== null || row.position !== null))
       .map((row) => ({ product_id: row.product_id, position: row.position as number }));
-    const plan = planShelfOrder(others, productId, positions.get(section) ?? null);
+    const plan = planShelfOrder(others, productId, mine);
 
     if (positions.get(section) != null) positions.set(section, plan.get(productId) ?? null);
     for (const other of others) {

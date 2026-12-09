@@ -491,7 +491,7 @@ export type AdminProductListItem = Tables<"products"> & {
   category: Pick<Category, "id" | "name"> | null;
   brand: Pick<Brand, "id" | "name"> | null;
   product_images: Pick<ProductImage, "url">[];
-  product_variants: Pick<ProductVariant, "id" | "stock" | "image_url">[];
+  product_variants: Pick<ProductVariant, "id" | "stock" | "image_url" | "sku" | "color">[];
   product_sections: ProductSectionPick[];
   /** Orders (any status) with this product — the delete confirmation
    * says it will be archived rather than deleted. */
@@ -510,7 +510,7 @@ export async function getAllProductsAdmin(): Promise<AdminProductListItem[]> {
         category: { columns: { id: true, name: true } },
         brand: { columns: { id: true, name: true } },
         product_images: { columns: { url: true } },
-        product_variants: { columns: { id: true, stock: true, image_url: true }, where: liveVariant },
+        product_variants: { columns: { id: true, stock: true, image_url: true, sku: true, color: true }, where: liveVariant },
         product_sections: { columns: { section: true, position: true } },
       },
     }),

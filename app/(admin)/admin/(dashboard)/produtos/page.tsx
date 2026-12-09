@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge, PRODUCT_STATUS_TONE } from "@/components/admin/status-badge";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteProductAction } from "@/lib/actions/products";
+import { ProductSearch } from "@/components/admin/product-search";
 
 export const metadata: Metadata = { title: "Produtos — Painel" };
 
@@ -20,6 +21,27 @@ const STATUS_LABEL: Record<string, string> = {
 
 /** "Sem seção": products on no shelf at all. */
 const NO_SECTION = "sem";
+
+/** Lowercase, no accents: "Camisa Polô" matches "camisa polo". */
+function normalize(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Every word typed must appear in the name, brand, category, slug, a
+ * variant's color or its SKU / barcode. */
+function matchesSearch(product: AdminProductListItem, words: string[]): boolean {
+  if (words.length === 0) return true;
+  const haystack = normalize(
+    [
+      product.name,
+      product.slug,
+      product.brand?.name ?? "",
+      product.category?.name ?? "",
+      ...product.product_variants.flatMap((v) => [v.sku ?? "", v.color]),
+    ].join(" "),
+  );
+  return words.every((word) => haystack.includes(word));
+}
 
 /** A product marked for Ofertas but with no real "de" price shows on the
  * shelf at its normal price — flagged here, never blocked. */
@@ -33,10 +55,12 @@ function offerWithoutPromo(product: AdminProductListItem): boolean {
 export default async function AdminProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ secao?: string }>;
+  searchParams: Promise<{ secao?: string; q?: string }>;
 }) {
-  const { secao } = await searchParams;
-  const all = await getAllProductsAdmin();
+  const { secao, q } = await searchParams;
+  const query = (q ?? "").trim();
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const all = (await getAllProductsAdmin()).filter((product) => matchesSearch(product, words));
   const filter: ProductSection | typeof NO_SECTION | null = isProductSection(secao)
     ? secao
     : secao === NO_SECTION
@@ -76,6 +100,14 @@ export default async function AdminProductsPage({
     },
   ];
 
+  const tabHref = (value: string | null) => {
+    const params = new URLSearchParams();
+    if (value) params.set("secao", value);
+    if (query) params.set("q", query);
+    const qs = params.toString();
+    return qs ? `/admin/produtos?${qs}` : "/admin/produtos";
+  };
+
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -90,13 +122,19 @@ export default async function AdminProductsPage({
         </Button>
       </div>
 
+      <ProductSearch
+        defaultValue={query}
+        secao={filter}
+        resultCount={products.length}
+      />
+
       <nav aria-label="Filtrar por seção" className="mb-5 flex flex-wrap gap-2">
         {tabs.map((tab) => {
           const active = filter === tab.value;
           return (
             <Link
               key={tab.label}
-              href={tab.value ? `/admin/produtos?secao=${tab.value}` : "/admin/produtos"}
+              href={tabHref(tab.value)}
               aria-current={active ? "page" : undefined}
               className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out ${
                 active
@@ -112,7 +150,11 @@ export default async function AdminProductsPage({
 
       {products.length === 0 ? (
         <p className="text-sm text-ink-muted">
-          {filter ? "Nenhum produto nesta seção." : "Nenhum produto cadastrado."}
+          {query
+            ? "Nenhum produto encontrado. Confira o nome ou tente outra palavra."
+            : filter
+              ? "Nenhum produto nesta seção."
+              : "Nenhum produto cadastrado."}
         </p>
       ) : (
         <div className="flex flex-col gap-3">

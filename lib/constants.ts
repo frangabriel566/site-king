@@ -89,6 +89,32 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
   expirado: "Expirado",
 };
 
+/**
+ * Pedido esperando a loja fechar a venda na conversa. São dois caminhos: o
+ * botão "Comprar pelo WhatsApp" (status próprio, com código) e o checkout
+ * do site finalizado no WhatsApp, que fica `pending` como um do Mercado
+ * Pago — o que o separa é a forma de pagamento. A mesma regra em SQL:
+ * awaitingWhatsApp (lib/data/whatsapp-orders.ts).
+ */
+export function isAwaitingWhatsApp(order: {
+  status: string;
+  payment_method: string | null;
+}): boolean {
+  return (
+    order.status === "aguardando_whatsapp" ||
+    (order.status === "pending" && order.payment_method === "whatsapp")
+  );
+}
+
+/** O status como o painel mostra. */
+export function adminOrderStatusLabel(order: {
+  status: string;
+  payment_method: string | null;
+}): string {
+  if (isAwaitingWhatsApp(order)) return ORDER_STATUS_LABEL.aguardando_whatsapp;
+  return ORDER_STATUS_LABEL[order.status] ?? order.status;
+}
+
 /** Pedidos que viraram venda: pagos e tudo o que vem depois. Conta para o
  *  faturamento do painel, para o recorte "Confirmados" do WhatsApp e para a
  *  vitrine "Mais vendidos" da home. */

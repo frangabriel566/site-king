@@ -3,8 +3,9 @@ import Link from "next/link";
 import { getWhatsAppOrdersAdmin } from "@/lib/data/whatsapp-orders";
 import { getOnePerPhoneCodes } from "@/lib/data/coupons";
 import {
+  adminOrderStatusLabel,
+  isAwaitingWhatsApp,
   isWhatsAppOrderFilter,
-  ORDER_STATUS_LABEL,
   WHATSAPP_ORDER_FILTERS,
   WHATSAPP_ORDER_TTL_HOURS,
 } from "@/lib/constants";
@@ -61,7 +62,9 @@ export default async function AdminWhatsAppOrdersPage({
           Pedidos abertos pelo botão &ldquo;Comprar pelo WhatsApp&rdquo; da loja.
           Eles <strong>não reservam estoque</strong>: a baixa acontece quando
           você confirma a venda, e pendentes expiram sozinhos depois de{" "}
-          {WHATSAPP_ORDER_TTL_HOURS} horas.
+          {WHATSAPP_ORDER_TTL_HOURS} horas. Os que vieram do checkout do site e
+          terminaram no WhatsApp também aparecem aqui: abra o pedido para
+          marcar como pago ou cancelar.
         </p>
       </div>
 
@@ -108,10 +111,10 @@ export default async function AdminWhatsAppOrdersPage({
                       href={`/admin/pedidos/${order.id}`}
                       className="hover:text-accent-light"
                     >
-                      #{order.code}
+                      #{order.code ?? order.order_number}
                     </Link>
                     <span className="mt-0.5 block text-xs text-ink-muted">
-                      Pedido #{order.order_number}
+                      {order.code ? `Pedido #${order.order_number}` : "Pelo checkout do site"}
                     </span>
                   </TableCell>
                   <TableCell className="text-ink-muted">
@@ -146,7 +149,7 @@ export default async function AdminWhatsAppOrdersPage({
                   </TableCell>
                   <TableCell>
                     <StatusBadge tone={ORDER_STATUS_TONE[order.status]}>
-                      {ORDER_STATUS_LABEL[order.status] ?? order.status}
+                      {adminOrderStatusLabel(order)}
                     </StatusBadge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -181,7 +184,7 @@ export default async function AdminWhatsAppOrdersPage({
                         href={`/admin/pedidos/${order.id}`}
                         className="text-xs text-ink-muted hover:text-accent-light"
                       >
-                        Ver pedido
+                        {isAwaitingWhatsApp(order) ? "Abrir pedido" : "Ver pedido"}
                       </Link>
                     )}
                   </TableCell>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, isNotNull, like, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, like, or, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { OrderItem } from "@/lib/data/orders";
 import {
@@ -14,10 +14,17 @@ export type WhatsAppOrder = Tables<"orders"> & { order_items: OrderItem[] };
 
 const { orders } = schema;
 
+/** isAwaitingWhatsApp (lib/constants.ts), em SQL. */
+export const awaitingWhatsApp = or(
+  eq(orders.status, "aguardando_whatsapp"),
+  and(eq(orders.status, "pending"), eq(orders.payment_method, "whatsapp")),
+)!;
+
 /**
- * Tudo que nasceu da compra direta pelo WhatsApp.
+ * Tudo que se fecha pelo WhatsApp: a compra direta (tem código) e o
+ * checkout do site finalizado na conversa (só o número do pedido).
  *
- * O recorte é `code is not null`, não o status: assim que o admin
+ * O recorte é o código ou a forma de pagamento, não o status: assim que o admin
  * confirma, o pedido vira um `paid` normal e some de qualquer filtro por
  * status — mas continua sendo o pedido daquele código, e o atendente
  * precisa reencontrá-lo pelo número que o cliente tem no celular.
@@ -42,7 +49,7 @@ export async function getWhatsAppOrdersAdmin({
     console.error("[getWhatsAppOrdersAdmin] varredura de expiração falhou", error);
   }
 
-  const conditions: SQL[] = [isNotNull(orders.code)];
+  const conditions: SQL[] = [or(isNotNull(orders.code), eq(orders.payment_method, "whatsapp"))!];
   const term = search?.trim().replace(/^#/, "") ?? "";
 
   if (term) {
@@ -53,7 +60,13 @@ export async function getWhatsAppOrdersAdmin({
     // exatamente a resposta que foi pedida. LIKE (que no SQLite ignora
     // maiúsculas em ASCII) porque "#KS0007" costuma vir colado com o "#",
     // e "ks7" digitado com pressa ainda encontra.
-    conditions.push(like(orders.code, `%${term}%`));
+    // O do checkout não tem código: acha-se pelo número.
+    const byCode = like(orders.code, `%${term}%`);
+    conditions.push(
+      /^\d+$/.test(term) ? or(byCode, eq(orders.order_number, Number(term)))! : byCode,
+    );
+  } else if (filter === "pendentes") {
+    conditions.push(awaitingWhatsApp);
   } else {
     const statuses = WHATSAPP_ORDER_FILTERS[filter].statuses as readonly OrderStatus[];
     if (statuses.length > 0) conditions.push(inArray(orders.status, [...statuses]));
@@ -73,6 +86,6 @@ export async function countPendingWhatsAppOrders(): Promise<number> {
   const [{ value }] = await getDb()
     .select({ value: count() })
     .from(orders)
-    .where(eq(orders.status, "aguardando_whatsapp"));
+    .where(awaitingWhatsApp);
   return value;
 }

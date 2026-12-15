@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllOrdersAdmin, getOrderItemPhotos } from "@/lib/data/orders";
-import { ORDER_STATUS_LABEL } from "@/lib/constants";
+import { adminOrderStatusLabel } from "@/lib/constants";
 import { formatCurrency, formatDateTime, formatVariantLabel } from "@/lib/format";
 import { StatusBadge, ORDER_STATUS_TONE } from "@/components/admin/status-badge";
 import { OrderItemThumb } from "@/components/admin/order-item-thumb";
@@ -56,7 +56,7 @@ export default async function AdminOrdersPage({
                       #{order.code ?? order.order_number}
                     </Link>
                     <StatusBadge tone={ORDER_STATUS_TONE[order.status]}>
-                      {ORDER_STATUS_LABEL[order.status] ?? order.status}
+                      {adminOrderStatusLabel(order)}
                     </StatusBadge>
                   </div>
                   <span className="font-medium">{formatCurrency(order.total)}</span>

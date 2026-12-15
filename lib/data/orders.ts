@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, like, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, not, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { OrderStatus, Tables } from "@/lib/database.types";
 import { ORDER_STATUSES } from "@/lib/db/schema";
 import { getCurrentUser, requireAdminPage } from "@/lib/auth/guards";
+import { awaitingWhatsApp } from "@/lib/data/whatsapp-orders";
 
 export type Order = Tables<"orders">;
 export type OrderItem = Tables<"order_items">;
@@ -38,7 +39,16 @@ export async function getAllOrdersAdmin(
   const conditions: SQL[] = [];
 
   if (filters.status && isOrderStatus(filters.status)) {
-    conditions.push(eq(orders.status, filters.status));
+    // O mesmo recorte do selo de cada pedido (adminOrderStatusLabel): o do
+    // checkout fechado no WhatsApp está `pending`, mas não é do Mercado Pago.
+    if (filters.status === "aguardando_whatsapp") {
+      conditions.push(awaitingWhatsApp);
+    } else {
+      conditions.push(eq(orders.status, filters.status));
+      if (filters.status === "pending") {
+        conditions.push(not(sql`coalesce(${orders.payment_method}, '') = 'whatsapp'`));
+      }
+    }
   }
   if (filters.search) {
     const term = filters.search.trim();

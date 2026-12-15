@@ -25,6 +25,7 @@ import { priceOrder } from "@/lib/orders/pricing";
 import { quoteFreight } from "@/lib/shipping/quote";
 import type { ShippingQuote } from "@/lib/shipping/melhor-envio";
 import { getSalesMode } from "@/lib/sales-mode";
+import { notifyOrder } from "@/lib/notify/telegram";
 import { isCheckoutMethod, type CheckoutMethod } from "@/lib/constants";
 
 export async function reviseCartAction(
@@ -340,6 +341,11 @@ export async function createOrderAction(
     console.error("[createOrderAction]", error);
     return { ok: false, message: "Não foi possível criar o pedido." };
   }
+
+  // Fechado na conversa: o dono é avisado já, como na compra direta pelo
+  // WhatsApp. O do Mercado Pago só avisa quando o pagamento entra
+  // (lib/payments/reconcile.ts). Nunca falha a venda.
+  if (paymentMethod === "whatsapp") await notifyOrder(orderId, "created");
 
   try {
     const provider = getPaymentProvider(

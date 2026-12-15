@@ -359,6 +359,8 @@ export async function createOrderAction(
       customerEmail: buyer.email,
       items: revision.items.map((item) => ({
         name: item.name,
+        color: item.color,
+        size: item.size,
         qty: item.availableQty,
         unitPrice: item.price,
       })),

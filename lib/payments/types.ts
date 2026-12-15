@@ -2,6 +2,8 @@ import type { ShippingMode } from "@/lib/shipping-mode";
 
 export type PaymentItem = {
   name: string;
+  color: string | null;
+  size: string | null;
   qty: number;
   unitPrice: number;
 };

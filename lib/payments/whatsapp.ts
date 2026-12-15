@@ -1,5 +1,5 @@
 import "server-only";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatVariantLabel } from "@/lib/format";
 import { getStoreWhatsAppNumber } from "@/lib/whatsapp/order-link";
 import { orderSummaryText } from "@/lib/orders/summary";
 import type { PaymentInitResult, PaymentOrderInput, PaymentProvider } from "./types";
@@ -15,9 +15,11 @@ export class WhatsAppProvider implements PaymentProvider {
     const lines = [
       `Olá! Quero pagar o pedido *#${input.orderNumber}* da GC Concept.`,
       "",
-      ...input.items.map(
-        (item) => `• ${item.qty}x ${item.name} — ${formatCurrency(item.unitPrice * item.qty)}`,
-      ),
+      ...input.items.map((item) => {
+        // null for a product without variations: nothing to say then.
+        const variant = formatVariantLabel(item.color, item.size);
+        return `• ${item.qty}x ${item.name}${variant ? ` (${variant})` : ""} — ${formatCurrency(item.unitPrice * item.qty)}`;
+      }),
       "",
       // The same lines as the bag and the WhatsApp order (lib/orders/summary.ts).
       ...orderSummaryText({

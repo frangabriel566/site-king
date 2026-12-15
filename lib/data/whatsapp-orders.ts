@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, isNotNull, like, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, like, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { OrderItem } from "@/lib/data/orders";
 import {
@@ -13,6 +13,14 @@ import { expireWhatsAppOrders } from "@/lib/orders/whatsapp";
 export type WhatsAppOrder = Tables<"orders"> & { order_items: OrderItem[] };
 
 const { orders } = schema;
+
+/** Todo pedido que se fecha na conversa, em qualquer status. O painel
+ * divide as duas listas por aqui: ou está em Pedidos WhatsApp, ou está em
+ * Pedidos (lib/data/orders.ts). O coalesce é para o NOT não dar NULL. */
+export const whatsAppOrder = or(
+  isNotNull(orders.code),
+  sql`coalesce(${orders.payment_method}, '') = 'whatsapp'`,
+)!;
 
 /** isAwaitingWhatsApp (lib/constants.ts), em SQL. */
 export const awaitingWhatsApp = or(
@@ -49,7 +57,7 @@ export async function getWhatsAppOrdersAdmin({
     console.error("[getWhatsAppOrdersAdmin] varredura de expiração falhou", error);
   }
 
-  const conditions: SQL[] = [or(isNotNull(orders.code), eq(orders.payment_method, "whatsapp"))!];
+  const conditions: SQL[] = [whatsAppOrder];
   const term = search?.trim().replace(/^#/, "") ?? "";
 
   if (term) {
@@ -60,10 +68,16 @@ export async function getWhatsAppOrdersAdmin({
     // exatamente a resposta que foi pedida. LIKE (que no SQLite ignora
     // maiúsculas em ASCII) porque "#KS0007" costuma vir colado com o "#",
     // e "ks7" digitado com pressa ainda encontra.
-    // O do checkout não tem código: acha-se pelo número.
-    const byCode = like(orders.code, `%${term}%`);
+    // O do checkout não tem código: acha-se pelo número ou pelo cliente.
     conditions.push(
-      /^\d+$/.test(term) ? or(byCode, eq(orders.order_number, Number(term)))! : byCode,
+      or(
+        like(orders.code, `%${term}%`),
+        like(
+          sql`lower(json_extract(${orders.customer_snapshot}, '$.name'))`,
+          `%${term.toLowerCase()}%`,
+        ),
+        /^\d+$/.test(term) ? eq(orders.order_number, Number(term)) : undefined,
+      )!,
     );
   } else if (filter === "pendentes") {
     conditions.push(awaitingWhatsApp);

@@ -4,7 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import type { OrderStatus, Tables } from "@/lib/database.types";
 import { ORDER_STATUSES } from "@/lib/db/schema";
 import { getCurrentUser, requireAdminPage } from "@/lib/auth/guards";
-import { awaitingWhatsApp } from "@/lib/data/whatsapp-orders";
+import { whatsAppOrder } from "@/lib/data/whatsapp-orders";
 
 export type Order = Tables<"orders">;
 export type OrderItem = Tables<"order_items">;
@@ -31,24 +31,16 @@ export type OrderAdminFilters = {
   search?: string;
 };
 
-/** Admin listing — every order. */
+/** Admin listing — the site's orders. The ones closed on WhatsApp have
+ * their own list (lib/data/whatsapp-orders.ts); the two never mix. */
 export async function getAllOrdersAdmin(
   filters: OrderAdminFilters = {},
 ): Promise<OrderWithItems[]> {
   await requireAdminPage();
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [not(whatsAppOrder)];
 
   if (filters.status && isOrderStatus(filters.status)) {
-    // O mesmo recorte do selo de cada pedido (adminOrderStatusLabel): o do
-    // checkout fechado no WhatsApp está `pending`, mas não é do Mercado Pago.
-    if (filters.status === "aguardando_whatsapp") {
-      conditions.push(awaitingWhatsApp);
-    } else {
-      conditions.push(eq(orders.status, filters.status));
-      if (filters.status === "pending") {
-        conditions.push(not(sql`coalesce(${orders.payment_method}, '') = 'whatsapp'`));
-      }
-    }
+    conditions.push(eq(orders.status, filters.status));
   }
   if (filters.search) {
     const term = filters.search.trim();

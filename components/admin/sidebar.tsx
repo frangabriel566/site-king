@@ -51,7 +51,7 @@ const NAV_GROUPS = [
   {
     title: "Vendas",
     items: [
-      { href: "/admin/pedidos", label: "Pedidos", icon: Package },
+      { href: "/admin/pedidos", label: "Pedidos do site", icon: Package },
       { href: "/admin/pedidos-whatsapp", label: "Pedidos WhatsApp", icon: MessageCircle },
       { href: "/admin/vendas-loja", label: "Vendas na loja", icon: Store },
       { href: "/admin/clientes", label: "Clientes", icon: Users },

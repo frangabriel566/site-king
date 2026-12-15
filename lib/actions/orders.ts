@@ -84,6 +84,7 @@ export async function updateOrderStatusAction(
   }
 
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/pedidos-whatsapp");
   revalidatePath(`/admin/pedidos/${parsed.data.order_id}`);
   revalidatePath("/admin/estoque");
   return { ok: true };
@@ -106,6 +107,7 @@ export async function syncOrderPaymentAction(orderId: string): Promise<ActionRes
   const outcome = await syncOrderPayment(orderId);
   revalidatePath(`/admin/pedidos/${orderId}`);
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/pedidos-whatsapp");
   return {
     ok: outcome === "paid" || outcome === "already_paid",
     message: SYNC_MESSAGE[outcome] ?? outcome,
@@ -152,6 +154,7 @@ export async function deleteOrderAction(orderId: unknown): Promise<ActionResult>
     ]);
 
     revalidatePath("/admin/pedidos");
+    revalidatePath("/admin/pedidos-whatsapp");
     revalidatePath("/admin/estoque");
     revalidatePath("/admin");
     const label = `#${order.code ?? order.order_number}`;

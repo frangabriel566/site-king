@@ -49,8 +49,8 @@ export function WhatsAppFilterBar({
       </Select>
       <Input
         defaultValue={search}
-        placeholder="Buscar por código (ex: KS0007)"
-        aria-label="Buscar pedido pelo código"
+        placeholder="Buscar por código, número ou cliente"
+        aria-label="Buscar pedido por código, número ou cliente"
         className="w-full sm:w-72"
         onKeyDown={(e) => {
           if (e.key === "Enter") update("busca", e.currentTarget.value.trim());

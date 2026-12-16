@@ -52,6 +52,7 @@ export function HeaderDebug() {
         body: `pe ${getComputedStyle(document.body).pointerEvents} ov ${getComputedStyle(document.body).overflow}`,
         hit: [
           probe('[aria-label="Abrir menu"]', "menu"),
+          probe('[aria-label="Entrar"]', "painel"),
           probe('[aria-label^="Abrir sacola"]', "sacola"),
         ].join(" | "),
       });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/shop/safe-image";
 import { StoreLogo } from "@/components/store-logo";
-import { Menu, ShoppingBag, X, MessageCircle, ChevronRight, Info } from "lucide-react";
+import { Menu, User, ShoppingBag, X, MessageCircle, ChevronRight, Info } from "lucide-react";
 import { useCart } from "@/lib/cart/context";
 import { useCloseOnNavigation } from "@/lib/hooks/use-close-on-navigation";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -198,6 +198,18 @@ export function Header({
           </div>
 
           <div className="relative z-10 col-start-3 -mr-2.5 flex items-center justify-self-end md:ml-auto md:-mr-3">
+            {/* O atalho do dono para o painel (a loja não tem conta de
+                cliente). Um <a> comum de propósito, não next/link: funciona
+                mesmo com o JavaScript da página quebrado. */}
+            <a
+              href="/admin"
+              rel="nofollow"
+              aria-label="Entrar"
+              className="flex min-h-11 touch-manipulation select-none items-center gap-2 px-3 text-sm hover:text-gold"
+            >
+              <User className="size-5" aria-hidden="true" />
+              <span className="hidden lg:inline">Entrar</span>
+            </a>
             <button
               type="button"
               onClick={openBag}

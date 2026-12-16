@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/data/settings";
@@ -45,6 +46,13 @@ export default async function AdminLoginPage({
         <div className="mt-10">
           <LoginForm next={next} />
         </div>
+        {/* Quem chega pelo ícone da loja pode ser um cliente. */}
+        <p className="mt-8 text-sm text-ink-muted">
+          Para comprar não precisa de conta.{" "}
+          <Link href="/" className="text-fg underline underline-offset-4">
+            Voltar para a loja
+          </Link>
+        </p>
       </div>
     </div>
   );

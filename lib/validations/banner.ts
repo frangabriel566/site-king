@@ -25,7 +25,12 @@ export const bannerSchema = z
     image_url: imageUrlSchema().optional().or(z.literal("")),
     mobile_image_url: imageUrlSchema().optional().or(z.literal("")),
     extra_slides: z
-      .array(bannerSlideSchema.extend({ image: imageUrlSchema().nullable() }))
+      .array(
+        bannerSlideSchema.extend({
+          image: imageUrlSchema().nullable(),
+          mobileImage: imageUrlSchema().nullable().default(null),
+        }),
+      )
       .max(MAX_BANNER_SLIDES - 1, `No máximo ${MAX_BANNER_SLIDES} fotos por banner.`)
       .default([]),
     // Kept from the earlier banner form; the new one passes them through.

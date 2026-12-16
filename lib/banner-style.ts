@@ -88,6 +88,9 @@ export const bannerStyleSchema = z.object({
   focusDesktop: z.number().int().min(0).max(100).catch(50),
   /** Computer: photo on the right ("split") or across the whole banner. */
   desktopLayout: z.enum(["split", "full"]).catch("split"),
+  /** The first slide's `showTexts` (the extra slides keep their own in
+   * extra_images); here so it needs no column of its own. */
+  showTexts: z.boolean().catch(true),
 });
 
 export type BannerStyle = z.infer<typeof bannerStyleSchema>;
@@ -192,6 +195,12 @@ export type HeroBannerData = {
 /** One photo of an editable banner with the texts shown over it. */
 export type BannerSlide = {
   image: string | null;
+  /** Phone version of the photo; null uses `image`. */
+  mobileImage: string | null;
+  /** Off: the photo is a finished art, shown whole and linking to
+   * `ctaHref`, with no texts, buttons or badge. The texts stay saved, so
+   * switching it back on brings them back. */
+  showTexts: boolean;
   eyebrow: string;
   eyebrowHighlight: string;
   headline: string;
@@ -201,6 +210,9 @@ export type BannerSlide = {
   ctaHref: string;
 };
 
+/** A slide's texts and link, without its photos. */
+export type BannerTexts = Omit<BannerSlide, "image" | "mobileImage" | "showTexts">;
+
 /** Most slides one banner holds, the first one included. */
 export const MAX_BANNER_SLIDES = 8;
 
@@ -208,6 +220,8 @@ const slideText = (max: number) => z.string().trim().max(max).catch("");
 
 export const bannerSlideSchema = z.object({
   image: z.string().trim().max(500).nullable().catch(null),
+  mobileImage: z.string().trim().max(500).nullable().catch(null),
+  showTexts: z.boolean().catch(true),
   eyebrow: slideText(120),
   eyebrowHighlight: slideText(40),
   headline: slideText(120),
@@ -221,6 +235,8 @@ export const bannerSlideSchema = z.object({
 export function mainSlide(banner: HeroBannerData): BannerSlide {
   return {
     image: banner.imageUrl ?? banner.mobileImageUrl,
+    mobileImage: banner.mobileImageUrl,
+    showTexts: banner.style.showTexts,
     eyebrow: banner.eyebrow,
     eyebrowHighlight: banner.eyebrowHighlight,
     headline: banner.headline,
@@ -238,7 +254,7 @@ export function mainSlide(banner: HeroBannerData): BannerSlide {
  */
 export function parseExtraSlides(
   raw: string | null | undefined,
-  first: Omit<BannerSlide, "image">,
+  first: BannerTexts,
 ): BannerSlide[] {
   if (!raw) return [];
   let value: unknown;
@@ -250,7 +266,9 @@ export function parseExtraSlides(
   if (!Array.isArray(value)) return [];
   return value
     .map((entry): BannerSlide | null => {
-      if (typeof entry === "string") return entry ? { ...first, image: entry } : null;
+      if (typeof entry === "string") {
+        return entry ? { ...first, image: entry, mobileImage: null, showTexts: true } : null;
+      }
       const parsed = bannerSlideSchema.safeParse(entry);
       return parsed.success ? parsed.data : null;
     })
@@ -269,7 +287,7 @@ export function extraSlideImages(raw: string | null | undefined): string[] {
     ctaHref: "",
   };
   return parseExtraSlides(raw, empty)
-    .map((slide) => slide.image)
+    .flatMap((slide) => [slide.image, slide.mobileImage])
     .filter((url): url is string => !!url);
 }
 

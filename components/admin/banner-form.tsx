@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useActionState,
   useEffect,
   useRef,
@@ -43,6 +44,7 @@ import {
   type BannerKind,
   type BannerSlide,
   type BannerStyle,
+  type BannerTexts,
   type HeroBannerData,
 } from "@/lib/banner-style";
 import { cn } from "@/lib/utils";
@@ -97,7 +99,7 @@ export function BannerForm({
 
   const [kind, setKind] = useState<BannerKind>(banner?.kind === "pronto" ? "pronto" : "editavel");
   const [slides, setSlides] = useState<SlideDraft[]>(() => {
-    const first: Omit<BannerSlide, "image"> = {
+    const first: BannerTexts = {
       eyebrow: text(banner?.eyebrow, DEFAULT_BANNER_TEXTS.eyebrow),
       eyebrowHighlight: text(banner?.eyebrow_highlight, DEFAULT_BANNER_TEXTS.eyebrowHighlight),
       headline: text(banner?.headline_line1, DEFAULT_BANNER_TEXTS.headline),
@@ -107,7 +109,13 @@ export function BannerForm({
       ctaHref: banner?.cta_href ?? DEFAULT_BANNER_TEXTS.ctaHref,
     };
     const extra = banner?.kind === "pronto" ? [] : parseExtraSlides(banner?.extra_images, first);
-    return [{ ...first, image: banner?.image_url ?? null }, ...extra].map((slide, key) => ({
+    const main: BannerSlide = {
+      ...first,
+      image: banner?.image_url ?? null,
+      mobileImage: banner?.mobile_image_url ?? null,
+      showTexts: parseBannerStyle(banner?.style).showTexts,
+    };
+    return [main, ...extra].map((slide, key) => ({
       ...slide,
       key,
     }));
@@ -123,10 +131,9 @@ export function BannerForm({
     banner?.whatsapp_label ?? DEFAULT_BANNER_TEXTS.whatsappLabel,
   );
   const [badge, setBadge] = useState(text(banner?.badge, DEFAULT_BANNER_TEXTS.badge));
-  const [mobileImageUrl, setMobileImageUrl] = useState<string | null>(
-    banner?.mobile_image_url ?? null,
-  );
-  const [style, setStyle] = useState<BannerStyle>(() => parseBannerStyle(banner?.style));
+  const [savedStyle, setStyle] = useState<BannerStyle>(() => parseBannerStyle(banner?.style));
+  // The first slide's switch is stored with the style.
+  const style: BannerStyle = { ...savedStyle, showTexts: first.showTexts };
   const [active, setActive] = useState(banner?.active ?? true);
   const [position, setPosition] = useState(banner?.position ?? 0);
   const [device, setDevice] = useState<"mobile" | "desktop">("mobile");
@@ -150,7 +157,13 @@ export function BannerForm({
 
   const addSlide = () => {
     // The new photo starts with this one's texts: change only what differs.
-    const copy: SlideDraft = { ...slide, image: null, key: nextKey.current++ };
+    const copy: SlideDraft = {
+      ...slide,
+      image: null,
+      mobileImage: null,
+      showTexts: true,
+      key: nextKey.current++,
+    };
     setSlides((list) => [...list, copy]);
     setCurrentSlide(slides.length);
   };
@@ -182,7 +195,7 @@ export function BannerForm({
     whatsappLabel,
     badge,
     imageUrl: first.image,
-    mobileImageUrl,
+    mobileImageUrl: first.mobileImage,
     extraSlides,
     style,
   };
@@ -192,9 +205,14 @@ export function BannerForm({
     <div className="grid grid-cols-1 gap-10 2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       {fontsHref && <link rel="stylesheet" href={fontsHref} precedence="default" />}
       <form
-        action={formAction}
-        onSubmit={() => {
+        // Submitted by hand rather than with `action={formAction}`: React 19
+        // resets a form after its action runs, even on an error, and that
+        // put every switch back to where it was when the page opened.
+        onSubmit={(event) => {
+          event.preventDefault();
           savingRef.current = true;
+          const data = new FormData(event.currentTarget);
+          startTransition(() => formAction(data));
         }}
         className="flex min-w-0 flex-col gap-8"
       >
@@ -209,11 +227,13 @@ export function BannerForm({
         <input type="hidden" name="whatsapp_label" value={whatsappLabel} />
         <input type="hidden" name="badge" value={badge} />
         <input type="hidden" name="image_url" value={first.image ?? ""} />
-        <input type="hidden" name="mobile_image_url" value={mobileImageUrl ?? ""} />
+        <input type="hidden" name="mobile_image_url" value={first.mobileImage ?? ""} />
         <input
           type="hidden"
           name="extra_slides"
-          value={JSON.stringify(extraSlides.filter((item) => item.image || item.headline))}
+          value={JSON.stringify(
+            extraSlides.filter((item) => item.image || item.mobileImage || item.headline),
+          )}
         />
         <input type="hidden" name="style" value={JSON.stringify(style)} />
         {/* Fields of the earlier banner form, kept as they were. */}
@@ -277,11 +297,11 @@ export function BannerForm({
               />
               {/* An older ready banner may have a phone-only image; it
                   shows here so it can be removed. */}
-              {mobileImageUrl && (
+              {first.mobileImage && (
                 <ImageUploader
                   label="Imagem só do celular"
-                  value={mobileImageUrl}
-                  onChange={setMobileImageUrl}
+                  value={first.mobileImage}
+                  onChange={(url) => updateSlide(first.key, { mobileImage: url })}
                   folder="banners"
                   aspect="aspect-[4/5]"
                   savingRef={savingRef}
@@ -368,6 +388,23 @@ export function BannerForm({
                 )}
               </div>
 
+              <div className="flex items-start gap-3 rounded-lg border border-line p-3">
+                <Switch
+                  id="showTexts"
+                  checked={slide.showTexts}
+                  onCheckedChange={(value) => updateSlide(slide.key, { showTexts: value })}
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="showTexts">
+                    Mostrar frases e botões{slides.length > 1 ? ` na foto ${current + 1}` : ""}
+                  </Label>
+                  <p className="text-xs text-ink-muted">
+                    Desligue para usar uma arte pronta. As frases ficam guardadas e voltam quando
+                    você ligar de novo.
+                  </p>
+                </div>
+              </div>
+
               {/* Every slide's photo field stays mounted (only the current
                   one shows): unmounting one would delete a photo uploaded
                   in this visit before it was saved. */}
@@ -375,20 +412,21 @@ export function BannerForm({
                 <div key={item.key} className={cn(index !== current && "hidden")}>
                   <div className="grid grid-cols-2 gap-4">
                     <ImageUploader
-                      label={`Foto ${index + 1}`}
+                      label={item.showTexts ? `Foto ${index + 1}` : "Arte do computador"}
                       value={item.image}
                       onChange={(url) => updateSlide(item.key, { image: url })}
                       folder="banners"
                       aspect="aspect-[4/5]"
                       savingRef={savingRef}
                     />
-                    {/* Older banners may have a phone-only photo; it shows
-                        here so it can be removed. */}
-                    {index === 0 && mobileImageUrl && (
+                    {/* An art needs its own phone version. A photo with
+                        texts doesn't; one left from an art (or an older
+                        banner) shows here so it can be removed. */}
+                    {(!item.showTexts || item.mobileImage) && (
                       <ImageUploader
-                        label="Foto só do celular"
-                        value={mobileImageUrl}
-                        onChange={setMobileImageUrl}
+                        label={item.showTexts ? "Foto só do celular" : "Arte do celular"}
+                        value={item.mobileImage}
+                        onChange={(url) => updateSlide(item.key, { mobileImage: url })}
                         folder="banners"
                         aspect="aspect-[4/5]"
                         savingRef={savingRef}
@@ -398,83 +436,105 @@ export function BannerForm({
                 </div>
               ))}
 
-              <div className="grid grid-cols-[1fr_120px] gap-3">
-                <Field id="eyebrow" label="Frase pequena">
-                  <Input
-                    id="eyebrow"
-                    value={slide.eyebrow}
-                    onChange={(e) => updateSlide(slide.key, { eyebrow: e.target.value })}
-                  />
-                </Field>
-                <Field id="eyebrowHighlight" label="Em destaque">
-                  <Input
-                    id="eyebrowHighlight"
-                    value={slide.eyebrowHighlight}
-                    onChange={(e) => updateSlide(slide.key, { eyebrowHighlight: e.target.value })}
-                  />
-                </Field>
-              </div>
-              <div className="grid grid-cols-[1fr_140px] gap-3">
-                <Field id="headline" label="Título">
-                  <Input
-                    id="headline"
-                    value={slide.headline}
-                    onChange={(e) => updateSlide(slide.key, { headline: e.target.value })}
-                  />
-                </Field>
-                <Field id="highlight" label="Final em destaque">
-                  <Input
-                    id="highlight"
-                    value={slide.highlight}
-                    onChange={(e) => updateSlide(slide.key, { highlight: e.target.value })}
-                  />
-                </Field>
-              </div>
-              <Field id="subtitle" label="Texto de apoio">
-                <Textarea
-                  id="subtitle"
-                  rows={3}
-                  value={slide.subtitle}
-                  onChange={(e) => updateSlide(slide.key, { subtitle: e.target.value })}
-                />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field id="ctaLabel" label="Botão principal">
-                  <Input
-                    id="ctaLabel"
-                    value={slide.ctaLabel}
-                    onChange={(e) => updateSlide(slide.key, { ctaLabel: e.target.value })}
-                  />
-                </Field>
-                <Field id="ctaHref" label="Link do botão">
-                  <Input
-                    id="ctaHref"
-                    value={slide.ctaHref}
-                    onChange={(e) => updateSlide(slide.key, { ctaHref: e.target.value })}
-                    placeholder="/colecao"
-                  />
-                </Field>
-              </div>
-              {slides.length > 1 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="self-start"
-                  onClick={() =>
-                    setSlides((list) =>
-                      list.map((item) =>
-                        item.key === slide.key
-                          ? item
-                          : {
-                              ...item,
-                              ...Object.fromEntries(TEXT_KEYS.map((key) => [key, slide[key]])),
-                            },
-                      ),
-                    )
-                  }
-                >
-                  Usar estas frases em todas as fotos
-                </Button>
+              {!slide.showTexts && (
+                <>
+                  <p className="text-xs text-ink-muted">
+                    A arte aparece inteira, sem cortes. Tamanho ideal: computador 1920 × 800 px
+                    (deitada) e celular 1080 × 1920 px (em pé). Sem a do celular, ele usa a do
+                    computador, que fica pequena.
+                  </p>
+                  <Field id="artHref" label="Ao tocar na arte, abre (link)">
+                    <Input
+                      id="artHref"
+                      value={slide.ctaHref}
+                      onChange={(e) => updateSlide(slide.key, { ctaHref: e.target.value })}
+                      placeholder="/colecao"
+                    />
+                  </Field>
+                </>
+              )}
+
+              {slide.showTexts && (
+                <>
+                  <div className="grid grid-cols-[1fr_120px] gap-3">
+                    <Field id="eyebrow" label="Frase pequena">
+                      <Input
+                        id="eyebrow"
+                        value={slide.eyebrow}
+                        onChange={(e) => updateSlide(slide.key, { eyebrow: e.target.value })}
+                      />
+                    </Field>
+                    <Field id="eyebrowHighlight" label="Em destaque">
+                      <Input
+                        id="eyebrowHighlight"
+                        value={slide.eyebrowHighlight}
+                        onChange={(e) => updateSlide(slide.key, { eyebrowHighlight: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <div className="grid grid-cols-[1fr_140px] gap-3">
+                    <Field id="headline" label="Título">
+                      <Input
+                        id="headline"
+                        value={slide.headline}
+                        onChange={(e) => updateSlide(slide.key, { headline: e.target.value })}
+                      />
+                    </Field>
+                    <Field id="highlight" label="Final em destaque">
+                      <Input
+                        id="highlight"
+                        value={slide.highlight}
+                        onChange={(e) => updateSlide(slide.key, { highlight: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <Field id="subtitle" label="Texto de apoio">
+                    <Textarea
+                      id="subtitle"
+                      rows={3}
+                      value={slide.subtitle}
+                      onChange={(e) => updateSlide(slide.key, { subtitle: e.target.value })}
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field id="ctaLabel" label="Botão principal">
+                      <Input
+                        id="ctaLabel"
+                        value={slide.ctaLabel}
+                        onChange={(e) => updateSlide(slide.key, { ctaLabel: e.target.value })}
+                      />
+                    </Field>
+                    <Field id="ctaHref" label="Link do botão">
+                      <Input
+                        id="ctaHref"
+                        value={slide.ctaHref}
+                        onChange={(e) => updateSlide(slide.key, { ctaHref: e.target.value })}
+                        placeholder="/colecao"
+                      />
+                    </Field>
+                  </div>
+                  {slides.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="self-start"
+                      onClick={() =>
+                        setSlides((list) =>
+                          list.map((item) =>
+                            item.key === slide.key
+                              ? item
+                              : {
+                                  ...item,
+                                  ...Object.fromEntries(TEXT_KEYS.map((key) => [key, slide[key]])),
+                                },
+                          ),
+                        )
+                      }
+                    >
+                      Usar estas frases em todas as fotos
+                    </Button>
+                  )}
+                </>
               )}
             </Section>
 

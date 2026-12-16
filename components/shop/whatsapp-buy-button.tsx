@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { WhatsAppIcon } from "@/components/shop/whatsapp-icon";
 import { createWhatsAppOrderAction } from "@/lib/actions/whatsapp-orders";
-import { getCheckoutContextAction } from "@/lib/actions/checkout-context";
 import { useCart } from "@/lib/cart/context";
 import { CUSTOMER_NAME_STORAGE_KEY } from "@/lib/constants";
 import { formatCurrency } from "@/lib/format";
@@ -45,7 +44,7 @@ function rememberName(name: string) {
  * link `wa.me` qualquer: os dois lados passam a falar do mesmo pedido.
  *
  * Antes de abrir a conversa, uma janela pede só o nome — lembrado neste
- * navegador para a próxima compra, e já preenchido para quem tem conta.
+ * navegador para a próxima compra.
  * Nada de CPF, telefone ou endereço: isso se resolve na conversa.
  *
  * Se o servidor recusar o cupom (venceu, esgotou), a janela diz por quê e
@@ -98,17 +97,8 @@ export function WhatsAppBuyButton({
     setItems(chosen);
     setNameError(null);
     setCouponDropped(null);
-    const remembered = storedName();
-    setName(remembered);
+    setName(storedName());
     setOpen(true);
-    // Signed in and never typed a name here: the account's.
-    if (!remembered) {
-      void getCheckoutContextAction()
-        .then((ctx) => {
-          if (ctx.authenticated && ctx.name) setName((current) => current || ctx.name);
-        })
-        .catch(() => {});
-    }
   }
 
   async function handleSend(event: FormEvent) {

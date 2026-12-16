@@ -4,13 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cart/context";
-import { trackBeginCheckout, trackWhatsAppClick } from "@/lib/analytics/events";
+import { openWhatsAppTab, trackBeginCheckout } from "@/lib/analytics/events";
 import { analyticsItemFromCart } from "@/lib/analytics/items";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCpf, isValidCpf } from "@/lib/validations/cpf";
 import { checkoutContactSchema } from "@/lib/validations/checkout";
+import { addressSchema } from "@/lib/validations/address";
 import {
   Dialog,
   DialogContent,
@@ -19,11 +20,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CouponField } from "@/components/shop/coupon-field";
-import { AuthTabs } from "@/components/shop/auth-tabs";
 import { AddressFields, EMPTY_ADDRESS, type AddressFieldsValue } from "@/components/shop/address-fields";
 import { OrderSummary } from "@/components/shop/order-summary";
 import { EmptyState } from "@/components/shop/empty-state";
-import { getCheckoutContextAction } from "@/lib/actions/checkout-context";
 import {
   reviseCartAction,
   createOrderAction,
@@ -39,9 +38,8 @@ import { useBagCoupon } from "@/lib/hooks/use-bag-coupon";
 import { useCartStock } from "@/lib/hooks/use-cart-stock";
 import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
-// Três passos, sem login obrigatório (como na Nuvemshop): o cliente
-// digita os dados, o endereço com o frete logo abaixo, e paga. Quem tem
-// conta pode entrar no passo 1 para preencher tudo de uma vez.
+// Três passos, sem conta nenhuma (como na Nuvemshop): o cliente digita os
+// dados, o endereço com o frete logo abaixo, e paga.
 type Step = 1 | 2 | 3;
 
 const STEP_LABELS: Record<Step, string> = {
@@ -69,8 +67,6 @@ export function CheckoutWizard({
   const { freeShippingThreshold } = useShopConfig();
 
   const [step, setStep] = useState<Step>(1);
-  const [loadingContext, setLoadingContext] = useState(true);
-  const [authenticated, setAuthenticated] = useState(false);
   const [contact, setContact] = useState({ name: "", email: "", phone: "" });
   const [address, setAddress] = useState<AddressFieldsValue>(EMPTY_ADDRESS);
   const [cpf, setCpf] = useState("");
@@ -86,8 +82,6 @@ export function CheckoutWizard({
   const [revised, setRevised] = useState<RevisedItem[]>([]);
   const [revising, setRevising] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  // "Já tenho cadastro": swaps the guest form for the sign-in tabs.
-  const [showLogin, setShowLogin] = useState(false);
   const [contactTouched, setContactTouched] = useState(false);
   const contactCheck = checkoutContactSchema.safeParse({ ...contact, email: contact.email.trim() });
   const contactError = contactCheck.success ? null : (contactCheck.error.issues[0]?.message ?? null);
@@ -102,15 +96,6 @@ export function CheckoutWizard({
   const [quoting, setQuoting] = useState(false);
   const [quotedFor, setQuotedFor] = useState<string | null>(null);
   const [serviceId, setServiceId] = useState<number | null>(null);
-
-  useEffect(() => {
-    getCheckoutContextAction().then((ctx) => {
-      setAuthenticated(ctx.authenticated);
-      setContact({ name: ctx.name, email: ctx.email, phone: formatPhone(ctx.phone) });
-      if (ctx.defaultAddress) setAddress(ctx.defaultAddress);
-      setLoadingContext(false);
-    });
-  }, []);
 
   // begin_checkout once the bag is known (it lives in localStorage, read
   // after hydration). trackBeginCheckout itself skips the same bag seen
@@ -154,13 +139,12 @@ export function CheckoutWizard({
   const canPayOnline = onlineAvailable && charge !== null;
 
   const cepReady = address.cep.replace(/\D/g, "").length === 8;
-  const addressComplete = Boolean(
-    cepReady &&
-      address.street &&
-      address.number &&
-      address.city &&
-      address.state,
-  );
+  // A mesma regra do servidor: um campo que falte aparece aqui, e não como
+  // "endereço inválido" só depois de tocar em Finalizar.
+  const addressCheck = addressSchema.safeParse({ ...address, is_default: false });
+  const addressError = addressCheck.success
+    ? null
+    : (addressCheck.error.issues[0]?.message ?? "Confira o endereço.");
 
   const quoteKey = `${address.cep.replace(/\D/g, "")}|${items
     .map((i) => `${i.variantId}:${i.qty}`)
@@ -172,7 +156,12 @@ export function CheckoutWizard({
     const result = await quoteCheckoutFreightAction(
       address.cep,
       items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-    );
+    ).catch(() => ({
+      // Sem rede, ou página aberta desde antes de uma atualização do site:
+      // sem isto a tela ficava em "Calculando o frete" para sempre.
+      ok: false as const,
+      message: "Não foi possível calcular o frete. Confira sua conexão e tente de novo.",
+    }));
     setQuoting(false);
     setQuotedFor(quoteKey);
     if (!result.ok) {
@@ -195,8 +184,10 @@ export function CheckoutWizard({
     if (step === 2 && cepReady && !revising && quotedFor !== quoteKey && !quoting) {
       void loadQuotes();
     }
+    // `quoting` entra na lista: um CEP trocado durante o cálculo é cotado
+    // assim que o anterior termina, em vez de travar o botão de pagar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, revising, quoteKey, cepReady]);
+  }, [step, revising, quoteKey, cepReady, quoting, quotedFor]);
 
   function requestFinish() {
     // A coupon already applied (in the bag, or just now) needs no question.
@@ -208,19 +199,37 @@ export function CheckoutWizard({
     if (submitting) return;
     setCouponAsk(false);
     setSubmitting(true);
-    const result = await createOrderAction({
-      address,
-      document: cpf,
-      contact,
-      method: canPayOnline ? checkoutMethod : "whatsapp",
-      couponCode: coupon.applied?.code ?? undefined,
-      freight:
-        serviceId !== null && charge ? { serviceId, expectedPrice: charge.shipping } : undefined,
-      items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-    });
-    setSubmitting(false);
+    const method: CheckoutMethod = canPayOnline ? checkoutMethod : "whatsapp";
+    // A aba do WhatsApp abre dentro do toque: depois do `await` o bloqueador
+    // de pop-up do celular a recusa, e o cliente ficava com o pedido criado
+    // e nenhuma conversa (o mesmo cuidado de WhatsAppBuyButton).
+    const tab = method === "whatsapp" ? openWhatsAppTab("checkout") : null;
+    let result: Awaited<ReturnType<typeof createOrderAction>>;
+    try {
+      result = await createOrderAction({
+        address,
+        document: cpf,
+        contact,
+        method,
+        couponCode: coupon.applied?.code ?? undefined,
+        freight:
+          serviceId !== null && charge ? { serviceId, expectedPrice: charge.shipping } : undefined,
+        items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+      });
+    } catch (error) {
+      // Sem isto o botão ficava em "Finalizando…" para sempre.
+      console.error("[CheckoutWizard] createOrderAction falhou", error);
+      tab?.close();
+      toast.error("Não consegui falar com a loja", {
+        description: "Confira sua conexão e recarregue a página antes de tentar de novo.",
+      });
+      return;
+    } finally {
+      setSubmitting(false);
+    }
 
     if (!result.ok) {
+      tab?.close();
       // The coupon stopped applying between the summary and the order:
       // off it comes, the summary shows the real total, and the shopper
       // decides again.
@@ -235,6 +244,7 @@ export function CheckoutWizard({
         setContactTouched(true);
         setStep(1);
       }
+      if (result.addressInvalid) setStep(2);
       toast.error(result.message);
       return;
     }
@@ -248,8 +258,13 @@ export function CheckoutWizard({
     }
 
     if (result.payment?.kind === "whatsapp") {
-      trackWhatsAppClick("checkout");
-      window.open(result.payment.url, "_blank", "noopener,noreferrer");
+      if (!tab || tab.closed) {
+        window.location.href = result.payment.url;
+        return;
+      }
+      tab.location.href = result.payment.url;
+    } else {
+      tab?.close();
     }
 
     router.push(`/pedido/${result.orderId}`);
@@ -298,54 +313,13 @@ export function CheckoutWizard({
           ))}
         </ol>
 
-        {authenticated && step > 1 && (
-          <p className="mb-8 text-xs text-ink-muted">
-            Comprando como <span className="text-fg">{contact.name || contact.email}</span>
-          </p>
-        )}
-
         {step === 1 && (
           <div>
             <h2 className="mb-6 text-xl font-bold text-fg">Seus dados</h2>
-            {loadingContext ? (
+            {/* Os campos só entram com a página pronta: o que fosse digitado
+                antes disso se perdia. */}
+            {!isHydrated ? (
               <p className="text-sm text-ink-muted">Carregando…</p>
-            ) : showLogin && !authenticated ? (
-              <div className="max-w-sm">
-                <AuthTabs
-                  variant="embedded"
-                  onSuccess={() => {
-                    setLoadingContext(true);
-                    getCheckoutContextAction().then((ctx) => {
-                      setLoadingContext(false);
-                      if (!ctx.authenticated) {
-                        toast.error(
-                          "Não conseguimos manter você conectado. Continue sem cadastro, é só preencher seus dados.",
-                        );
-                        setShowLogin(false);
-                        return;
-                      }
-                      setAuthenticated(true);
-                      setShowLogin(false);
-                      setContact((prev) => ({
-                        name: ctx.name || prev.name,
-                        email: ctx.email || prev.email,
-                        phone: ctx.phone ? formatPhone(ctx.phone) : prev.phone,
-                      }));
-                      if (ctx.defaultAddress) {
-                        const saved = ctx.defaultAddress;
-                        setAddress((prev) => (prev.cep ? prev : saved));
-                      }
-                    });
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowLogin(false)}
-                  className="mt-6 text-sm text-ink-muted underline underline-offset-4 hover:text-fg"
-                >
-                  Continuar sem cadastro
-                </button>
-              </div>
             ) : (
               <form
                 className="flex max-w-sm flex-col gap-5"
@@ -364,7 +338,6 @@ export function CheckoutWizard({
                     inputMode="email"
                     placeholder="seuemail@exemplo.com"
                     value={contact.email}
-                    readOnly={authenticated}
                     onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
                   />
                   <p className="text-xs text-ink-muted">Enviamos a confirmação do pedido para este e-mail.</p>
@@ -415,19 +388,6 @@ export function CheckoutWizard({
                 <Button type="submit" size="xl">
                   Continuar
                 </Button>
-                {!authenticated && (
-                  <p className="text-sm text-ink-muted">
-                    Já tem cadastro?{" "}
-                    <button
-                      type="button"
-                      onClick={() => setShowLogin(true)}
-                      className="text-fg underline underline-offset-4"
-                    >
-                      Entrar
-                    </button>{" "}
-                    (opcional)
-                  </p>
-                )}
               </form>
             )}
           </div>
@@ -504,11 +464,14 @@ export function CheckoutWizard({
               <Button
                 size="lg"
                 onClick={() => setStep(3)}
-                disabled={!addressComplete || !charge || quoting || quotedFor !== quoteKey}
+                disabled={Boolean(addressError) || !charge || quoting || quotedFor !== quoteKey}
               >
                 Ir para o pagamento
               </Button>
             </div>
+            {addressError && charge && (
+              <p className="mt-3 text-sm text-ink-muted">Falta completar o endereço: {addressError}.</p>
+            )}
           </div>
         )}
 

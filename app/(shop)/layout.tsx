@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ShopConfigProvider } from "@/components/shop/shop-config-provider";
 import { shopConfigFromSettings } from "@/lib/shop-config";
 import { getSalesMode } from "@/lib/sales-mode";
+import { socialUrl } from "@/lib/social";
 import { CouponFromLink } from "@/components/shop/coupon-from-link";
 import { WhatsAppClickTracker } from "@/components/shop/whatsapp-click-tracker";
 import { gtmBootstrapScript } from "@/lib/analytics/consent";
@@ -70,13 +71,9 @@ export default async function ShopLayout({
     // Absolute: search engines read this out of the page, not relative to it.
     logo: settings.logo_url ? new URL(settings.logo_url, siteUrl).href : undefined,
     sameAs: [
-      settings.instagram
-        ? `https://instagram.com/${settings.instagram.replace("@", "")}`
-        : null,
-      settings.tiktok ? `https://tiktok.com/${settings.tiktok.replace("@", "")}` : null,
-      settings.youtube
-        ? `https://youtube.com/${settings.youtube.replace("@", "")}`
-        : null,
+      socialUrl("instagram", settings.instagram),
+      socialUrl("tiktok", settings.tiktok),
+      socialUrl("youtube", settings.youtube),
     ].filter(Boolean),
   };
 

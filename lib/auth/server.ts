@@ -26,11 +26,11 @@ function createAuth(database: D1Database, baseURL: string) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
-      // No e-mail confirmation for now: the account works right away, as
-      // agreed. Flip to true once Resend is configured (plus a
-      // sendVerificationEmail) — no schema change needed.
+      // A loja não tem conta de cliente (dez/2026): só o admin entra, e a
+      // conta dele nasce em scripts/create-admin.mjs. Sem isto o endpoint
+      // /api/auth/sign-up/email seguiria aberto a qualquer um.
+      disableSignUp: true,
       requireEmailVerification: false,
-      autoSignIn: true,
       password: { hash: hashPassword, verify: verifyPassword },
       sendResetPassword: ({ user, url }) =>
         sendPasswordResetEmail({ to: user.email, name: user.name, url }),
@@ -40,7 +40,7 @@ function createAuth(database: D1Database, baseURL: string) {
     },
     user: {
       additionalFields: {
-        // Never accepted from a sign-up form: only the create-admin script
+        // Never accepted from a request: only the create-admin script
         // (or a direct UPDATE) makes someone an admin.
         role: { type: "string", required: false, defaultValue: "customer", input: false },
       },

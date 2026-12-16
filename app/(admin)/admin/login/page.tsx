@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; senha?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, senha } = await searchParams;
 
   // Already signed in as an admin: straight into the panel.
   const user = await getCurrentUser();
@@ -36,6 +36,12 @@ export default async function AdminLoginPage({
         <p className="mt-3 text-sm text-ink-muted">
           Entre com sua conta de administrador.
         </p>
+        {/* Vem de /redefinir-senha: a troca encerra todas as sessões. */}
+        {senha === "redefinida" && (
+          <p role="status" className="mt-6 rounded-md border border-line bg-card px-4 py-3 text-sm">
+            Senha alterada. Entre com a nova senha.
+          </p>
+        )}
         <div className="mt-10">
           <LoginForm next={next} />
         </div>

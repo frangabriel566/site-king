@@ -185,7 +185,7 @@ export function ProductCard({ product }: { product: ProductListItem }) {
         </div>
 
         {product.colors.length > 0 && (
-          <div className="mt-1 flex items-center gap-1.5" aria-label={`${product.colors.length} cores`}>
+          <div className="mt-1 flex items-center gap-1.5" aria-label={`${product.colors.length} ${product.colors.length === 1 ? "cor" : "cores"}`}>
             {product.colors.slice(0, MAX_SWATCHES).map((c) => (
               <span
                 key={c.color}

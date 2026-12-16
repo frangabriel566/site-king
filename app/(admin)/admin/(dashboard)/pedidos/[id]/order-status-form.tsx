@@ -51,7 +51,7 @@ export function OrderStatusForm({
         tracking_code: trackingCode,
       });
       if (result.ok) {
-        toast.success("Pedido atualizado.");
+        toast.success(result.message ?? "Pedido atualizado.");
       } else {
         toast.error(result.message ?? "Não foi possível atualizar.");
       }

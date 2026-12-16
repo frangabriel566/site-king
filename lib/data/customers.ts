@@ -28,9 +28,3 @@ export async function getCustomerByIdAdmin(id: string): Promise<Customer | null>
     .where(eq(customers.id, id));
   return row ?? null;
 }
-
-/** The signed-in user's own customers row (checkout/registration data). */
-export async function getCustomerForUser(userId: string): Promise<Tables<"customers"> | null> {
-  const row = await getDb().query.customers.findFirst({ where: eq(customers.id, userId) });
-  return row ?? null;
-}

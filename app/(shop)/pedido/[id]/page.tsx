@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getOrderForConfirmation } from "@/lib/data/orders";
-import { CONFIRMED_ORDER_STATUSES, ORDER_STATUS_LABEL } from "@/lib/constants";
+import { CONFIRMED_ORDER_STATUSES, adminOrderStatusLabel, isAwaitingWhatsApp } from "@/lib/constants";
 import { PurchaseTracker } from "@/components/shop/purchase-tracker";
 import { analyticsItemFromOrderLine } from "@/lib/analytics/items";
 import { formatCurrency, formatDateTime, formatVariantLabel } from "@/lib/format";
@@ -11,6 +11,15 @@ import { syncOrderPayment } from "@/lib/payments/sync";
 import { isLocalDelivery } from "@/lib/shipping/free-ceps";
 
 export const metadata: Metadata = { title: "Pedido" };
+
+/** "Pedido confirmado" é só para venda fechada: um pedido sem pagamento, ou
+ * cancelado, dizia a mesma coisa. */
+const UNCONFIRMED_TITLE: Record<string, string> = {
+  pending: "Pedido recebido",
+  aguardando_whatsapp: "Pedido gerado",
+  canceled: "Pedido cancelado",
+  expirado: "Pedido expirado",
+};
 
 export default async function OrderConfirmationPage({
   params,
@@ -60,7 +69,7 @@ export default async function OrderConfirmationPage({
       {purchase && <PurchaseTracker purchase={purchase} />}
       <div className="mx-auto max-w-2xl">
         <p className="text-label mb-3">
-          {order.status === "aguardando_whatsapp" ? "Pedido gerado" : "Pedido confirmado"}
+          {confirmed ? "Pedido confirmado" : (UNCONFIRMED_TITLE[order.status] ?? "Pedido recebido")}
         </p>
         {/* Um pedido nascido no WhatsApp é conhecido pelo código, não pelo
             número interno: é o código que está na conversa do cliente. */}
@@ -68,10 +77,17 @@ export default async function OrderConfirmationPage({
           #{order.code ?? order.order_number}
         </h1>
         <p className="mt-3 text-sm text-ink-muted">
-          {formatDateTime(order.created_at)} · {ORDER_STATUS_LABEL[order.status] ?? order.status}
+          {formatDateTime(order.created_at)} · {adminOrderStatusLabel(order)}
         </p>
 
-        {order.status === "pending" && (
+        {order.status === "pending" && isAwaitingWhatsApp(order) && (
+          <p className="mt-6 rounded-md border border-line bg-surface p-4 text-sm text-muted-foreground">
+            Mande a mensagem no WhatsApp para combinar o pagamento com a loja.
+            Assim que ele for confirmado, o status deste pedido muda aqui.
+          </p>
+        )}
+
+        {order.status === "pending" && !isAwaitingWhatsApp(order) && (
           <p className="mt-6 rounded-md border border-line bg-surface p-4 text-sm text-muted-foreground">
             Assim que o pagamento for confirmado, você recebe um e-mail e o
             status deste pedido é atualizado automaticamente.

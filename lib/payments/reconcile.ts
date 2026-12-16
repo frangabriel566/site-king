@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { fulfillOrderStock } from "@/lib/orders/stock";
 import { runBatch } from "@/lib/db/batch";
@@ -20,7 +20,7 @@ export type ReconcileOutcome =
   | "payment_id_recorded"
   | "paid";
 
-const PAID_STATUSES = new Set(["paid", "processing", "shipped", "delivered"]);
+const PAID_STATUSES = ["paid", "processing", "shipped", "delivered"] as const;
 
 /**
  * Applies a Mercado Pago payment (already fetched from their API, never
@@ -44,17 +44,25 @@ export async function reconcileMercadoPagoPayment(
   });
   if (!order) return "no_order";
 
-  if (PAID_STATUSES.has(order.status)) return "already_paid";
+  if ((PAID_STATUSES as readonly string[]).includes(order.status)) return "already_paid";
 
   if (payment.status !== "approved") {
-    await db.update(orders).set({ payment_id: String(payment.id) }).where(eq(orders.id, orderId));
+    await db
+      .update(orders)
+      .set({ payment_id: String(payment.id) })
+      .where(and(eq(orders.id, orderId), notInArray(orders.status, [...PAID_STATUSES])));
     return "payment_id_recorded";
   }
 
-  await db
+  // O aviso do Mercado Pago e a volta do cliente para /pedido/[id] chegam
+  // quase juntos, e os dois leem o pedido ainda pendente. Só quem faz a
+  // troca segue adiante; o outro sairia mandando aviso e e-mail repetidos.
+  const claimed = await db
     .update(orders)
     .set({ status: "paid", payment_id: String(payment.id) })
-    .where(eq(orders.id, orderId));
+    .where(and(eq(orders.id, orderId), notInArray(orders.status, [...PAID_STATUSES])))
+    .returning({ id: orders.id });
+  if (claimed.length === 0) return "already_paid";
 
   // The coupon use counts with the payment (lib/coupons/usage.ts). The
   // money is already in, so a coupon that hit its limit meanwhile is only

@@ -10,9 +10,16 @@ export function formatCurrency(value: number): string {
 // Installments, Pix price and free shipping are store settings now — see
 // lib/shop-config.ts.
 
+/** O relógio da loja (UTC-3, sem horário de verão). O Worker da Cloudflare
+ * roda em UTC: sem isto os pedidos apareciam 3 horas adiantados. */
+const STORE_TIME_ZONE = "America/Fortaleza";
+
 export function formatDate(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
+  // Só o dia ("1990-05-20", um aniversário) não tem fuso: é aquele dia.
+  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
   return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: dateOnly ? "UTC" : STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -22,6 +29,7 @@ export function formatDate(value: string | Date): string {
 export function formatDateTime(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: STORE_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

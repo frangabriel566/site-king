@@ -215,7 +215,8 @@ inventário, em `/admin/estoque`.
 2. Confira itens, endereço de entrega e dados do cliente.
 3. No painel à direita:
    - Mude o **status** conforme o pedido avança (pago → em preparação →
-     enviado → entregue), ou **cancelado** se necessário.
+     enviado → entregue), ou **cancelado** se necessário (cancelar uma
+     venda já paga devolve as peças ao estoque).
    - Preencha o **código de rastreio** quando despachar.
    - **Salvar**.
 4. **Imprimir** gera uma via limpa do pedido (sem menu/sidebar) direto do

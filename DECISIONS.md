@@ -1992,3 +1992,29 @@ React 19.3 e @opennextjs/cloudflare 1.20.19.
   `--dangerouslyUseUnsupportedNextVersion` para destravar o checkout sem
   login antes desta atualização; com o Next 16 a flag não é mais
   necessária e pode sair.
+
+## Loja sem conta de cliente, painel sem Analytics (dez/2026)
+
+Pedido do dono da loja, junto com uma revisão geral do site.
+
+- **Sem conta de cliente**: saíram "Entrar"/"Minha conta", cadastro, login
+  no checkout e os endereços salvos. Todo pedido do site vale pelos dados
+  digitados (`customer_snapshot`), com `customer_id` nulo. O cadastro do
+  Better Auth está desligado (`disableSignUp`): só o admin entra, por
+  `/admin/login`, e a conta dele nasce em `scripts/create-admin.mjs`.
+  `/conta` redireciona (admin com sessão → painel, o resto → home). Nada foi
+  apagado do banco: as contas antigas seguem em Clientes.
+- **Avaliações só de leitura**: avaliar exigia conta, então o formulário
+  saiu; a seção aparece só em produto que já tem avaliação.
+- **Painel sem Analytics**: saíram a página, a leitura da GA4 Data API e as
+  variáveis `GA4_*`. O GTM e os eventos da loja continuam
+  (docs/ANALYTICS.md).
+- **Pagamento aprovado vale uma vez**: o aviso do Mercado Pago e a volta do
+  cliente chegam juntos; só quem troca o status segue para estoque, aviso e
+  e-mail.
+- **Cancelar uma venda devolve as peças** ao estoque, como excluir já fazia.
+- **Checkout**: frete recotado quando o CEP muda durante o cálculo, falha de
+  rede não trava mais os botões, bairro obrigatório antes de pagar, e a aba
+  do WhatsApp abre dentro do toque (bloqueador de pop-up).
+- **Datas no relógio da loja**: `formatDate`/`formatDateTime` usam UTC-3. O
+  Worker roda em UTC e mostrava pedidos e prazos 3 horas adiantados.

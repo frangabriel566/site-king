@@ -23,9 +23,9 @@ export default async function PrivacyPolicyPage() {
           <section>
             <h2 className="mb-3 text-lg font-bold text-fg">Dados que coletamos</h2>
             <p>
-              Coletamos os dados que você fornece ao criar uma conta ou
-              fazer um pedido — nome, e-mail, telefone, data de
-              nascimento e endereço de entrega — além de dados de
+              Coletamos os dados que você fornece ao fazer um pedido —
+              nome, e-mail, telefone, CPF (exigido para a etiqueta de
+              envio) e endereço de entrega — além de dados de
               navegação, como páginas visitadas e itens na sacola,
               usados apenas para operar a loja.
             </p>
@@ -43,7 +43,7 @@ export default async function PrivacyPolicyPage() {
             <h2 className="mb-3 text-lg font-bold text-fg">Cookies</h2>
             <p>
               Usamos cookies essenciais para o funcionamento da sacola e
-              da sessão de login, e cookies analíticos para entender o
+              da loja, e cookies analíticos para entender o
               uso do site. Você pode gerenciar preferências de cookies no
               seu navegador a qualquer momento.
             </p>

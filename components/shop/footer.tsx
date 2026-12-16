@@ -7,6 +7,7 @@ import { WhatsAppIcon } from "./whatsapp-icon";
 import type { SiteSettings } from "@/lib/data/settings";
 import type { CategoryLink } from "@/lib/data/categories";
 import { freeShippingText } from "@/lib/shop-config";
+import { socialUrl } from "@/lib/social";
 
 export function Footer({
   settings,
@@ -23,6 +24,8 @@ export function Footer({
     freeShippingThreshold: settings.free_shipping_threshold,
     freeShippingNote: settings.free_shipping_note,
   });
+  const instagram = socialUrl("instagram", settings.instagram);
+  const tiktok = socialUrl("tiktok", settings.tiktok);
   const seals = [
     { key: "payment", text: paymentText, Icon: CreditCard },
     { key: "security", text: settings.footer_security_text, Icon: Lock },
@@ -142,9 +145,9 @@ export function Footer({
               existed, and the negative margin pulls the first one back
               onto the footer's left edge on desktop. */}
           <div className="-ml-3 flex items-center gap-1">
-            {settings.instagram && (
+            {instagram && (
               <a
-                href={`https://instagram.com/${settings.instagram.replace("@", "")}`}
+                href={instagram}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Instagram"
@@ -153,9 +156,9 @@ export function Footer({
                 <Camera className="size-5" />
               </a>
             )}
-            {settings.tiktok && (
+            {tiktok && (
               <a
-                href={`https://tiktok.com/${settings.tiktok.replace("@", "@")}`}
+                href={tiktok}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="TikTok"

@@ -24,6 +24,28 @@ export type ActionResult = { ok: boolean; message?: string };
 // fulfillment trigger they ever get.
 const FULFILLED_STATUSES = COUNTED_STATUSES;
 
+/** As peças de um pedido de volta ao estoque, para um batch: cada uma só
+ * enquanto a baixa ainda está marcada, e a marca sai por último. */
+function restockOrder(
+  db: ReturnType<typeof getDb>,
+  orderId: string,
+  items: { variant_id: string | null; qty: number }[],
+) {
+  const { orders, product_variants } = schema;
+  const decremented = sql`exists (select 1 from ${orders} where ${orders.id} = ${orderId} and ${orders.stock_decremented_at} is not null)`;
+  return [
+    ...items
+      .filter((item) => item.variant_id)
+      .map((item) =>
+        db
+          .update(product_variants)
+          .set({ stock: sql`${product_variants.stock} + ${item.qty}` })
+          .where(and(eq(product_variants.id, item.variant_id!), decremented)),
+      ),
+    db.update(orders).set({ stock_decremented_at: null }).where(eq(orders.id, orderId)),
+  ];
+}
+
 export async function updateOrderStatusAction(
   input: unknown,
 ): Promise<ActionResult> {
@@ -34,10 +56,12 @@ export async function updateOrderStatusAction(
 
   await requireAdmin();
   const db = getDb();
+  let returned = 0;
   try {
     const current = await db.query.orders.findFirst({
-      columns: { status: true, coupon_code: true },
+      columns: { status: true, stock_decremented_at: true },
       where: eq(schema.orders.id, parsed.data.order_id),
+      with: { order_items: { columns: { variant_id: true, qty: true } } },
     });
     if (!current) return { ok: false, message: "Pedido não encontrado." };
 
@@ -51,8 +75,21 @@ export async function updateOrderStatusAction(
         ? releaseCouponUse(db, parsed.data.order_id)
         : [];
 
+    // Cancelar uma venda devolve as peças, como excluir o pedido já fazia.
+    // Só na passagem de vendido para cancelado: salvar de novo um pedido já
+    // cancelado não mexe no estoque. Sem a marca, voltar a "Pago" baixa de
+    // novo.
+    const restock =
+      parsed.data.status === "canceled" &&
+      COUNTED_STATUSES.has(current.status) &&
+      current.stock_decremented_at
+        ? restockOrder(db, parsed.data.order_id, current.order_items)
+        : [];
+    returned = restock.length > 0 ? current.order_items.reduce((n, i) => n + (i.variant_id ? i.qty : 0), 0) : 0;
+
     await runBatch(db, [
       ...coupon,
+      ...restock,
       db
         .update(schema.orders)
         .set({
@@ -87,7 +124,13 @@ export async function updateOrderStatusAction(
   revalidatePath("/admin/pedidos-whatsapp");
   revalidatePath(`/admin/pedidos/${parsed.data.order_id}`);
   revalidatePath("/admin/estoque");
-  return { ok: true };
+  return {
+    ok: true,
+    message:
+      returned > 0
+        ? `Pedido cancelado. ${returned} ${returned === 1 ? "peça voltou" : "peças voltaram"} ao estoque.`
+        : undefined,
+  };
 }
 
 const SYNC_MESSAGE: Record<string, string> = {

@@ -24,7 +24,7 @@ export function ForgotPasswordForm() {
         >
           {state.message}
         </p>
-        <Link href="/conta" className="text-sm font-medium text-fg underline underline-offset-4">
+        <Link href="/admin/login" className="text-sm font-medium text-fg underline underline-offset-4">
           Voltar para o login
         </Link>
       </div>
@@ -45,7 +45,7 @@ export function ForgotPasswordForm() {
       <Button type="submit" size="xl" disabled={pending}>
         {pending ? "Enviando…" : "Enviar link"}
       </Button>
-      <Link href="/conta" className="text-center text-sm text-ink-muted underline underline-offset-4">
+      <Link href="/admin/login" className="text-center text-sm text-ink-muted underline underline-offset-4">
         Lembrei a senha
       </Link>
     </form>

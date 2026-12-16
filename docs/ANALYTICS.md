@@ -1,20 +1,8 @@
-# Analytics — eventos e painel
+# Analytics — eventos do site
 
-O que o site manda para o Google Analytics, de onde vem cada número do
-**Painel → Analytics**, e o que precisa ser configurado fora do código.
-
-## Fontes de dados
-
-| Número no painel | Fonte | Atualização |
-| --- | --- | --- |
-| Pedidos iniciados, confirmados, pagamentos confirmados, faturamento, ticket médio | Banco D1 (`orders`) — a mesma regra de Relatórios | Na hora |
-| Visitantes, sessões, páginas, produtos vistos, adições à sacola, checkouts, cliques no WhatsApp, fontes de tráfego, ranking de produtos | GA4 Data API (`runReport`) | Consolidado: minutos a algumas horas (até 48 h em alguns casos) |
-| Tempo real (ativos em 5/30 min, eventos, páginas, localização) | GA4 Realtime API (`runRealtimeReport`) | A página consulta a cada 1 min |
-| Taxa de conversão | Pedidos confirmados (D1) ÷ sessões (GA4) | Misto |
-
-O painel nunca mostra número inventado: sem GA4 configurado (ou com erro),
-os cartões do GA4 mostram “—” e um aviso explica o motivo. Clique no
-WhatsApp nunca conta como venda.
+O que o site manda para o Google Analytics e o que precisa ser configurado
+fora do código. Os números são vistos em analytics.google.com: a página
+Analytics do painel foi retirada a pedido da loja (dez/2026).
 
 ## Eventos (dataLayer → GTM-PG7DW73X → GA4 G-NPKKW846TD)
 
@@ -54,44 +42,5 @@ pedido — nada de nome, e-mail, telefone, CPF ou endereço.
 1. analytics.google.com → Administrador → **Definições personalizadas** →
    Criar dimensões personalizadas (escopo **Evento**):
    `link_location`, `page_type`, `product_name`.
-   Sem `link_location` o painel funciona, só não mostra “Cliques no
-   WhatsApp por local”.
 2. Administrador → **Eventos-chave**: marque `purchase` (normalmente já vem
    marcado) e, se quiser, `click_whatsapp`.
-
-### 3. Google Cloud — permitir que o painel leia o GA4
-
-1. console.cloud.google.com → crie (ou escolha) um projeto.
-2. **APIs e serviços → Biblioteca** → ative **Google Analytics Data API**.
-3. **IAM e administrador → Contas de serviço → Criar conta de serviço**
-   (ex.: `painel-king-store`). Não precisa de papel no projeto.
-4. Na conta criada → **Chaves → Adicionar chave → Criar nova chave → JSON**.
-   O arquivo baixado é a credencial: guarde com cuidado, não envie por
-   WhatsApp/e-mail e não coloque no código.
-5. No GA4 → Administrador → **Gerenciamento de acesso da propriedade** →
-   “+” → adicione o e-mail da conta de serviço
-   (`...@...iam.gserviceaccount.com`) com papel **Leitor**.
-6. No GA4 → Administrador → **Detalhes da propriedade** → copie o
-   **ID DA PROPRIEDADE** (só números; não é o `G-...`).
-
-### 4. Cloudflare — entregar a credencial ao Worker
-
-dash.cloudflare.com → Workers & Pages → **site-king** → Settings →
-**Variables and Secrets**:
-
-- `GA4_PROPERTY_ID` (Text): o número do passo 3.6.
-- `GA4_SERVICE_ACCOUNT_JSON` (**Secret**): cole o conteúdo inteiro do
-  arquivo JSON do passo 3.4.
-
-Salve (o Worker reinicia com os valores novos; não precisa de deploy). Abra
-**Painel → Analytics**: o aviso amarelo some e os números do GA4 aparecem.
-Se o Google recusar, o aviso diz o motivo (API desativada, sem acesso à
-propriedade, ID errado).
-
-## Limites respeitados
-
-- Tempo real: 7 consultas por leitura, 1 leitura por minuto, só com a aba
-  visível, e cache de 30 s compartilhado entre admins.
-- Consolidado: 1 lote (5 relatórios) + 1 consulta por período, cache de 2 a
-  5 min.
-- Token OAuth reaproveitado por ~55 min.

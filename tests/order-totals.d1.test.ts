@@ -15,21 +15,14 @@ import { createTestDb } from "./support/d1";
  * the products' part is the same as the bag's to the cent.
  */
 
-const state = vi.hoisted(() => ({
-  db: null as unknown as Db,
-  userId: null as string | null,
-  role: "customer" as "admin" | "customer",
-}));
+const state = vi.hoisted(() => ({ db: null as unknown as Db }));
 
 vi.mock("@/lib/db", async () => ({
   getDb: () => state.db,
   schema: await import("@/lib/db/schema"),
 }));
 vi.mock("@/lib/auth/guards", () => ({
-  getCurrentUser: async () =>
-    state.userId
-      ? { id: state.userId, email: "cliente@teste.com", name: "", role: state.role }
-      : null,
+  getCurrentUser: async () => null,
   requireAdmin: async () => undefined,
   requireAdminPage: async () => undefined,
 }));
@@ -54,7 +47,7 @@ const { orderSummaryLines, orderSummaryText, shippingModeFor, summaryFromOrder }
   "@/lib/orders/summary"
 );
 
-const { products, product_variants, site_settings, coupons, user, customers, orders } = schema;
+const { products, product_variants, site_settings, coupons, orders } = schema;
 
 const P1 = "aaaaaaaa-0000-4000-a000-000000000001";
 const P2 = "aaaaaaaa-0000-4000-a000-000000000002";
@@ -62,7 +55,6 @@ const V1 = "bbbbbbbb-0000-4000-a000-000000000001";
 const V2 = "bbbbbbbb-0000-4000-a000-000000000002";
 const PRICE = { [V1]: 150, [V2]: 120 } as Record<string, number>;
 const THRESHOLD = 399;
-const CUSTOMER = "u-cliente";
 
 let dispose: () => Promise<void>;
 
@@ -87,17 +79,6 @@ beforeAll(async () => {
     { code: "DEZ", type: "percent", value: 10 },
     { code: "FRETE", type: "fixed", value: 0, free_shipping: true },
   ]);
-  await db.insert(user).values([
-    { id: CUSTOMER, name: "Ana", email: "cliente@teste.com" },
-    // The store's admin (scripts/create-admin.mjs): no customer row.
-    { id: "u-admin", name: "Dono", email: "dono@kingstore.test" },
-  ]);
-  await db.insert(customers).values({
-    id: CUSTOMER,
-    name: "Ana Souza",
-    phone: "11988887777",
-    birthdate: "1990-01-01",
-  });
 });
 
 afterAll(async () => {
@@ -147,6 +128,8 @@ async function recorded(orderId: string) {
 // CPF de teste válido (dígitos verificadores corretos).
 const CPF = "529.982.247-25";
 
+const CONTACT = { name: "Ana Souza", email: "cliente@teste.com", phone: "(11) 98888-7777" };
+
 const ADDRESS = {
   cep: "01310-100",
   street: "Avenida Paulista",
@@ -167,18 +150,17 @@ describe.each([
   it("dá o mesmo total e o mesmo texto na sacola, no pedido do WhatsApp e no checkout", async () => {
     const bag = await bagLines([...items], coupon);
 
-    // Bag "Finalizar compra" (checkout closed): a visitor, no login.
-    state.userId = null;
+    // Bag "Finalizar compra" (checkout closed).
     const viaBag = await createWhatsAppOrderAction({ items, couponCode: coupon, customerName: "Ana" });
     expect(viaBag.ok).toBe(true);
     if (!viaBag.ok) return;
     const bagOrder = await recorded(viaBag.orderId);
 
     // The checkout, cheapest freight (PAC), finishing on WhatsApp.
-    state.userId = CUSTOMER;
     const freight = mode === "free" ? 0 : 25.5;
     const viaCheckout = await createOrderAction({
       address: ADDRESS,
+      contact: CONTACT,
       document: CPF,
       method: "whatsapp",
       couponCode: coupon ?? undefined,
@@ -216,9 +198,9 @@ describe("o frete do checkout", () => {
   const items = [{ variantId: V1, qty: 2 }, { variantId: V2, qty: 1 }]; // R$ 420: frete grátis
 
   it("o grátis vale só para a opção mais barata; a mais rápida é cobrada", async () => {
-    state.userId = CUSTOMER;
     const result = await createOrderAction({
       address: ADDRESS,
+      contact: CONTACT,
       document: CPF,
       method: "whatsapp",
       freight: { serviceId: 2, expectedPrice: 48.9 },
@@ -233,8 +215,7 @@ describe("o frete do checkout", () => {
   });
 
   it("recusa sem opção, com opção que sumiu ou com preço diferente do que o cliente viu", async () => {
-    state.userId = CUSTOMER;
-    const base = { address: ADDRESS, document: CPF, method: "whatsapp" as const, items };
+    const base = { address: ADDRESS, contact: CONTACT, document: CPF, method: "whatsapp" as const, items };
     for (const freight of [undefined, { serviceId: 99, expectedPrice: 10 }, { serviceId: 2, expectedPrice: 30 }]) {
       const result = await createOrderAction({ ...base, freight });
       expect(result.ok).toBe(false);
@@ -244,34 +225,7 @@ describe("o frete do checkout", () => {
   });
 });
 
-describe("a conta de admin no checkout", () => {
-  it("compra sem cadastro de cliente: ganha um na primeira compra; um cliente sem cadastro continua barrado", async () => {
-    const base = {
-      address: ADDRESS,
-      document: CPF,
-      method: "whatsapp" as const,
-      freight: { serviceId: 1, expectedPrice: 25.5 },
-      items: [{ variantId: V1, qty: 1 }],
-    };
-    state.userId = "u-admin";
-    state.role = "admin";
-    const result = await createOrderAction(base);
-    expect(result.ok).toBe(true);
-    const row = await state.db.query.customers.findFirst({ where: eq(customers.id, "u-admin") });
-    expect(row?.name).toBe("cliente@teste.com");
-    // Twice is fine: the row is reused.
-    expect((await createOrderAction(base)).ok).toBe(true);
-
-    await state.db.insert(user).values({ id: "u-sem-cadastro", name: "X", email: "x@teste.com" });
-    state.userId = "u-sem-cadastro";
-    state.role = "customer";
-    const refused = await createOrderAction(base);
-    expect(refused.ok).toBe(false);
-    state.userId = CUSTOMER;
-  });
-});
-
-describe("checkout sem login (visitante)", () => {
+describe("checkout sem conta", () => {
   const base = {
     address: ADDRESS,
     document: CPF,
@@ -281,7 +235,6 @@ describe("checkout sem login (visitante)", () => {
   };
 
   it("cria o pedido sem conta, com os dados digitados no pedido e sem endereço salvo", async () => {
-    state.userId = null;
     const result = await createOrderAction({
       ...base,
       contact: { name: "Maria Visitante", email: "Maria@Teste.com ", phone: "(86) 99999-1234" },
@@ -295,11 +248,9 @@ describe("checkout sem login (visitante)", () => {
       email: "maria@teste.com",
       phone: "86999991234",
     });
-    state.userId = CUSTOMER;
   });
 
   it("recusa visitante sem nome, e-mail ou telefone válido e volta para o passo Dados", async () => {
-    state.userId = null;
     for (const contact of [
       undefined,
       { name: "", email: "a@b.com", phone: "86999991234" },
@@ -311,7 +262,15 @@ describe("checkout sem login (visitante)", () => {
       if (result.ok) return;
       expect(result.contactInvalid).toBe(true);
     }
-    state.userId = CUSTOMER;
+  });
+
+  it("endereço incompleto diz o que falta e volta para o passo Entrega", async () => {
+    const result = await createOrderAction({
+      ...base,
+      contact: CONTACT,
+      address: { ...ADDRESS, district: "" },
+    });
+    expect(result).toMatchObject({ ok: false, addressInvalid: true, message: "Bairro obrigatório" });
   });
 });
 

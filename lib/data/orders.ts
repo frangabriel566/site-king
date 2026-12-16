@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, like, not, sql, type SQL } from "drizzle-o
 import { getDb, schema } from "@/lib/db";
 import type { OrderStatus, Tables } from "@/lib/database.types";
 import { ORDER_STATUSES } from "@/lib/db/schema";
-import { getCurrentUser, requireAdminPage } from "@/lib/auth/guards";
+import { requireAdminPage } from "@/lib/auth/guards";
 import { whatsAppOrder } from "@/lib/data/whatsapp-orders";
 
 export type Order = Tables<"orders">;
@@ -14,16 +14,6 @@ const { orders } = schema;
 
 function isOrderStatus(value: string): value is OrderStatus {
   return (ORDER_STATUSES as readonly string[]).includes(value);
-}
-
-/** The signed-in customer's own orders — never anyone else's. */
-export async function getMyOrders(): Promise<Order[]> {
-  const user = await getCurrentUser();
-  if (!user) return [];
-  return getDb().query.orders.findMany({
-    where: eq(orders.customer_id, user.id),
-    orderBy: desc(orders.created_at),
-  });
 }
 
 export type OrderAdminFilters = {

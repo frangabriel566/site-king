@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Activity,
   House,
   Image as ImageIcon,
   Shirt,
@@ -44,7 +43,6 @@ const NAV_GROUPS = [
     title: "Visão geral",
     items: [
       { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/admin/analytics", label: "Analytics", icon: Activity },
       { href: "/admin/relatorios", label: "Relatórios", icon: ChartColumn },
     ],
   },

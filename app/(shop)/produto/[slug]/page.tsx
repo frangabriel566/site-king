@@ -208,8 +208,6 @@ export default async function ProductPage({
         )}
 
         <ProductReviews
-          productId={product.id}
-          slug={product.slug}
           reviews={reviews}
           average={ratingSummary.average}
           count={ratingSummary.count}

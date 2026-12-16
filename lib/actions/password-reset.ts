@@ -16,7 +16,7 @@ export type PasswordResetState = {
  * it hands to sendPasswordResetEmail (lib/email.ts → Resend).
  *
  * The answer is the same whether the address has an account or not, so
- * this form cannot be used to find out who shops here.
+ * this form cannot be used to find out who has access.
  */
 export async function requestPasswordResetAction(
   _prev: PasswordResetState,
@@ -76,5 +76,5 @@ export async function resetPasswordAction(
   }
 
   // Every session was revoked with the old password; sign in again.
-  redirect("/conta?senha=redefinida");
+  redirect("/admin/login?senha=redefinida");
 }

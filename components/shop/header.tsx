@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/shop/safe-image";
 import { StoreLogo } from "@/components/store-logo";
-import { Menu, User, ShoppingBag, X, MessageCircle, ChevronRight, Info } from "lucide-react";
+import { Menu, ShoppingBag, X, MessageCircle, ChevronRight, Info } from "lucide-react";
 import { useCart } from "@/lib/cart/context";
 import { useCloseOnNavigation } from "@/lib/hooks/use-close-on-navigation";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -165,12 +165,7 @@ export function Header({
           {/* Icon buttons carry a 44px hit area (`size-11`, or `min-h-11`
               plus `px-3`) even though the glyph is 20–24px: a target the
               size of the icon alone is under half the width of a
-              fingertip. The account link and the bag sit flush against
-              each other with no gap between them, so the 4px `px-2.5`
-              used to shave off each side was not cosmetic — it put the
-              boundary between "go to my account" and "open the bag"
-              inside the pad of one thumb, and a tap meant for one of
-              them landed on the other. The negative margin cancels the
+              fingertip. The negative margin cancels the
               extra padding so the icons still line up with the `px-4`
               gutter, `touch-manipulation` drops the browser's
               wait-for-double-tap delay, and `relative z-10` keeps a wide
@@ -203,22 +198,6 @@ export function Header({
           </div>
 
           <div className="relative z-10 col-start-3 -mr-2.5 flex items-center justify-self-end md:ml-auto md:-mr-3">
-            {/* A plain anchor, not next/link, and deliberately so: Link
-                intercepts the click and hands the navigation to the
-                router, so anything wrong with the router or with the
-                click itself leaves the control dead. A bare href is the
-                one thing on this header that cannot be broken by
-                JavaScript — the browser navigates even with the bundle
-                unloaded or erroring. The cost is a full page load on a
-                link that gets used once a session. */}
-            <a
-              href="/conta"
-              aria-label="Entrar"
-              className="flex min-h-11 touch-manipulation select-none items-center gap-2 px-3 text-sm hover:text-gold"
-            >
-              <User className="size-5" aria-hidden="true" />
-              <span className="hidden lg:inline">Entrar</span>
-            </a>
             <button
               type="button"
               onClick={openBag}
@@ -356,14 +335,6 @@ export function Header({
             </ul>
           </nav>
           <div className="flex flex-col border-t border-line px-5 py-3">
-            <Link
-              href="/conta"
-              onClick={closeMenu}
-              className="flex min-h-11 items-center gap-3 text-sm"
-            >
-              <User className="size-5 text-muted-foreground" aria-hidden="true" />
-              Minha conta
-            </Link>
             {whatsappHref && (
               <a
                 href={whatsappHref}

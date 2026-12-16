@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ActionResult } from "@/lib/actions/coupons";
+import { isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
 import type { Coupon } from "@/lib/data/coupons";
 
 const initialState: ActionResult = { status: "idle" };
@@ -64,6 +65,7 @@ export function CouponForm({
           name="code"
           required
           defaultValue={coupon?.code}
+          readOnly={isFirstPurchaseCode(coupon?.code)}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -71,7 +73,9 @@ export function CouponForm({
           className="uppercase placeholder:normal-case"
         />
         <p className="text-xs text-ink-muted">
-          Salvo em maiúsculas e sem espaços; o cliente pode digitar de qualquer jeito.
+          {isFirstPurchaseCode(coupon?.code)
+            ? "Entra sozinho na primeira compra, pelo CPF e telefone. O código não muda."
+            : "Salvo em maiúsculas e sem espaços; o cliente pode digitar de qualquer jeito."}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4">

@@ -3,7 +3,7 @@
 import { SafeImage } from "@/components/shop/safe-image";
 import { formatCurrency, formatVariantLabel } from "@/lib/format";
 import { OrderTotals } from "@/components/shop/order-totals";
-import type { BagCoupon } from "@/lib/hooks/use-bag-coupon";
+import type { AppliedCoupon } from "@/lib/hooks/use-bag-coupon";
 import type { RevisedItem } from "@/lib/data/checkout";
 import type { ShippingMode } from "@/lib/shipping-mode";
 
@@ -20,14 +20,15 @@ export function OrderSummary({
   shippingMode,
   shipping,
   shippingPending,
-  coupon,
+  discount,
 }: {
   items: RevisedItem[];
   subtotal: number;
   shippingMode: ShippingMode;
   shipping?: number;
   shippingPending?: string;
-  coupon: BagCoupon;
+  /** The coupon applied, or the "Primeira compra" discount. */
+  discount: AppliedCoupon | null;
 }) {
   return (
     <div className="h-fit rounded-lg border border-line p-6">
@@ -59,7 +60,7 @@ export function OrderSummary({
       <OrderTotals
         subtotal={subtotal}
         itemCount={items.reduce((sum, item) => sum + item.availableQty, 0)}
-        coupon={coupon.applied}
+        coupon={discount}
         shippingMode={shippingMode}
         shipping={shipping}
         shippingPending={shippingPending}

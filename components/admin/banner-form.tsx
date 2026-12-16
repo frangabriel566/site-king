@@ -437,23 +437,13 @@ export function BannerForm({
               ))}
 
               {!slide.showTexts && (
-                <>
-                  <p className="text-xs text-ink-muted">
-                    A arte aparece inteira, sem cortes. Tamanho ideal: computador 1920 × 800 px
-                    (deitada) e celular 1080 × 1350 px (em pé). Sem a do celular, ele usa a do
-                    computador, que fica pequena. Se todas as fotos deste banner forem artes, ele
-                    fica na altura delas, sem sobra; junto com fotos com frases, sobra fundo em
-                    cima e embaixo da arte.
-                  </p>
-                  <Field id="artHref" label="Ao tocar na arte, abre (link)">
-                    <Input
-                      id="artHref"
-                      value={slide.ctaHref}
-                      onChange={(e) => updateSlide(slide.key, { ctaHref: e.target.value })}
-                      placeholder="/colecao"
-                    />
-                  </Field>
-                </>
+                <p className="text-xs text-ink-muted">
+                  A arte aparece inteira, sem cortes e sem clique. Tamanho ideal: computador
+                  1920 × 800 px (deitada) e celular 1080 × 1350 px (em pé). Sem a do celular, ele usa
+                  a do computador, que fica pequena. Se todas as fotos deste banner forem artes, ele
+                  fica na altura delas, sem sobra; junto com fotos com frases, sobra fundo em cima e
+                  embaixo da arte.
+                </p>
               )}
 
               {slide.showTexts && (

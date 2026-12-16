@@ -29,8 +29,8 @@ aparece o topo padrão com os textos e a foto da aba **Página inicial**.
      texto a aparecer em fotos claras. **Voltar fontes e cores ao padrão**
      retorna à arte aprovada (grafite e dourado).
      **Mostrar frases e botões** (em cada foto) desligado transforma aquela
-     foto em arte pronta: aparece inteira, sem frases, botões nem selo, e
-     abre um link ao tocar. Aí há um campo para a arte do computador
+     foto em arte pronta: aparece inteira, sem frases, botões, selo nem
+     clique. Aí há um campo para a arte do computador
      (1920 × 800) e outro para a do celular (1080 × 1350). As frases ficam
      guardadas e voltam ao ligar de novo.
    - **Banner pronto** — uma imagem já feita (Canva, designer), uma só
@@ -275,6 +275,16 @@ planilha**. Só conta venda registrada: peça vendida sem dar baixa não entra.
 Na lista: **Usos** leva aos pedidos que usaram o cupom (e quais contaram),
 e o ícone de corrente **copia o link do cupom**
 (`https://gcconceptt.com.br/?cupom=CODIGO`).
+
+**Primeira compra (automático):** em `/admin/cupons`, **Ativar 5%** cria o
+cupom `PRIMEIRACOMPRA`. O cliente não digita nada: na finalização, se o CPF
+e o telefone dele ainda não têm compra confirmada (site, WhatsApp ou loja
+física, esta pelo telefone do cliente cadastrado), o desconto já aparece no
+resumo. Basta um dos dois já ter comprado para não valer. Um cupom que o
+cliente aplicou fica no lugar dele; os dois não somam. Na compra direta pelo
+WhatsApp, que não pede CPF nem telefone, digite o telefone em **Confirmar
+venda**: se for a primeira compra, aparece **Aplicar desconto**. Valor,
+validade e liga/desliga são como os de qualquer cupom.
 
 **Na loja (sem precisar de conta):**
 

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteCouponAction } from "@/lib/actions/coupons";
 import { CouponActiveToggle } from "./coupon-active-toggle";
+import { isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
+import { FirstPurchaseButton } from "./first-purchase-button";
 import { CopyCouponLink } from "./copy-coupon-link";
 import { getRequestOrigin } from "@/lib/site-url";
 import type { Coupon } from "@/lib/data/coupons";
@@ -42,6 +44,19 @@ export default async function AdminCouponsPage() {
         </Button>
       </div>
 
+      {!coupons.some((coupon) => isFirstPurchaseCode(coupon.code)) && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-card p-4">
+          <div className="max-w-xl">
+            <p className="font-semibold">Desconto de primeira compra</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Entra sozinho na finalização quando o CPF e o telefone do cliente ainda não têm
+              compra. Ninguém precisa digitar código.
+            </p>
+          </div>
+          <FirstPurchaseButton />
+        </div>
+      )}
+
       {coupons.length === 0 ? (
         <p className="text-sm text-ink-muted">Nenhum cupom cadastrado.</p>
       ) : (
@@ -60,7 +75,14 @@ export default async function AdminCouponsPage() {
           <TableBody>
             {coupons.map((coupon) => (
               <TableRow key={coupon.id} className="border-line">
-                <TableCell className="font-medium">{coupon.code}</TableCell>
+                <TableCell className="font-medium">
+                  {coupon.code}
+                  {isFirstPurchaseCode(coupon.code) && (
+                    <span className="block text-xs font-normal text-ink-muted">
+                      Automático na 1ª compra
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell className="text-ink-muted">
                   {describeDiscount(coupon)}
                 </TableCell>
@@ -91,10 +113,12 @@ export default async function AdminCouponsPage() {
                   <CouponActiveToggle id={coupon.id} code={coupon.code} active={coupon.active} />
                 </TableCell>
                 <TableCell className="flex justify-end gap-1">
-                  <CopyCouponLink
-                    code={coupon.code}
-                    url={`${siteUrl}/?cupom=${encodeURIComponent(coupon.code)}`}
-                  />
+                  {!isFirstPurchaseCode(coupon.code) && (
+                    <CopyCouponLink
+                      code={coupon.code}
+                      url={`${siteUrl}/?cupom=${encodeURIComponent(coupon.code)}`}
+                    />
+                  )}
                   <Button variant="ghost" size="icon-sm" asChild>
                     <Link href={`/admin/cupons/${coupon.id}`} aria-label="Editar cupom">
                       <Pencil className="size-4" />

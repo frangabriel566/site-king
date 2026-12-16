@@ -4,10 +4,13 @@ import { revalidatePath } from "next/cache";
 import { notifyOrder } from "@/lib/notify/telegram";
 import { getCurrentUser, requireAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/data/settings";
+import { formatCurrency } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/site-url";
 import {
   WhatsAppOrderError,
+  applyFirstPurchase,
   cancelWhatsAppOrder,
+  checkFirstPurchase,
   confirmWhatsAppOrder,
   createWhatsAppOrder,
   findCouponPhoneUses,
@@ -248,6 +251,48 @@ export async function checkCouponPhoneAction(input: unknown): Promise<CouponPhon
   if (!parsed.success || !parsed.data.phone) return { couponCode: null, previous: [] };
   await requireAdmin();
   return findCouponPhoneUses(parsed.data.order_id, parsed.data.phone);
+}
+
+export type FirstPurchaseCheck = {
+  /** The phone never bought and the discount is on: "R$ 3,75". */
+  discount: string | null;
+  /** This phone already bought (only then): for an order that already
+   * carries the discount. */
+  alreadyBought: boolean;
+};
+
+/** "Primeira compra", while the store types the phone. */
+export async function checkFirstPurchaseAction(input: unknown): Promise<FirstPurchaseCheck> {
+  const parsed = couponPhoneCheckSchema.safeParse(input);
+  if (!parsed.success || !parsed.data.phone) return { discount: null, alreadyBought: false };
+  await requireAdmin();
+  const check = await checkFirstPurchase(parsed.data.order_id, parsed.data.phone);
+  return check.ok
+    ? { discount: formatCurrency(check.discount), alreadyBought: false }
+    : { discount: null, alreadyBought: check.reason === "FIRST_PURCHASE" };
+}
+
+/** "Aplicar desconto" of the first purchase, before confirming. */
+export async function applyFirstPurchaseAction(input: unknown): Promise<WhatsAppAdminResult> {
+  const parsed = couponPhoneCheckSchema.safeParse(input);
+  if (!parsed.success || !parsed.data.phone) return { ok: false, message: "Informe o telefone do cliente." };
+
+  await requireAdmin();
+  try {
+    await applyFirstPurchase(parsed.data.order_id, parsed.data.phone);
+  } catch (error) {
+    if (!(error instanceof WhatsAppOrderError)) console.error("[applyFirstPurchaseAction]", error);
+    revalidateWhatsAppOrders(parsed.data.order_id);
+    return {
+      ok: false,
+      message:
+        error instanceof WhatsAppOrderError && error.code === "COUPON" && error.detail
+          ? error.detail
+          : translateAdminError(error),
+    };
+  }
+  revalidateWhatsAppOrders(parsed.data.order_id);
+  return { ok: true };
 }
 
 /** "Remover desconto" in the confirm dialog, before confirming. */

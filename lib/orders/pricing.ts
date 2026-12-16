@@ -1,5 +1,6 @@
 import "server-only";
 import { evaluateCoupon } from "@/lib/data/coupons";
+import type { Buyer } from "@/lib/coupons/first-purchase";
 import { getSiteSettings } from "@/lib/data/settings";
 import {
   freightCharge,
@@ -58,12 +59,14 @@ export async function priceOrder(
   subtotal: number,
   couponCode: string | null | undefined,
   freight?: FreightChoice,
+  /** Who is buying: what "Primeira compra" is checked against. */
+  buyer?: Buyer,
 ): Promise<OrderPricingResult> {
   let discount = 0;
   let appliedCode: string | null = null;
   let couponFreeShipping = false;
   if (couponCode?.trim()) {
-    const check = await evaluateCoupon(couponCode, subtotal);
+    const check = await evaluateCoupon(couponCode, subtotal, buyer);
     if (!check.ok) return { ok: false, reason: "coupon", message: check.message };
     discount = check.discount;
     appliedCode = check.code;

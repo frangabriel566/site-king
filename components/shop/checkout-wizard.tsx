@@ -26,12 +26,15 @@ import { EmptyState } from "@/components/shop/empty-state";
 import {
   reviseCartAction,
   createOrderAction,
+  getFirstPurchaseDiscountAction,
   quoteCheckoutFreightAction,
+  type FirstPurchaseDiscount,
 } from "@/lib/actions/checkout";
 import { formatCurrency, formatPhone } from "@/lib/format";
 import type { ShippingQuote } from "@/lib/shipping/melhor-envio";
 import { CHECKOUT_METHODS, type CheckoutMethod } from "@/lib/constants";
 import { cheapestFreight, freightCharge, shippingModeFor } from "@/lib/orders/summary";
+import { couponOfferLabel } from "@/lib/coupons/rules";
 import { useShopConfig } from "@/components/shop/shop-config-provider";
 import type { RevisedItem } from "@/lib/data/checkout";
 import { useBagCoupon } from "@/lib/hooks/use-bag-coupon";
@@ -126,11 +129,43 @@ export function CheckoutWizard({
     [revised],
   );
 
+  // "Primeira compra": asked once the Dados step is done, and again if the
+  // CPF, the phone or the bag changes. A coupon of the shopper's own takes
+  // its place. The server decides again when the order is created.
+  const [firstPurchase, setFirstPurchase] = useState<FirstPurchaseDiscount | null>(null);
+  const buyerKey =
+    step > 1 && !revising && !coupon.code
+      ? JSON.stringify([
+          cpf.replace(/\D/g, ""),
+          contact.phone.replace(/\D/g, ""),
+          items.map((i) => [i.variantId, i.qty]),
+        ])
+      : null;
+  useEffect(() => {
+    if (!buyerKey) return;
+    let alive = true;
+    const [document, phone, lines] = JSON.parse(buyerKey) as [string, string, [string, number][]];
+    getFirstPurchaseDiscountAction(
+      { document, phone },
+      lines.map(([variantId, qty]) => ({ variantId, qty })),
+    )
+      .catch(() => null)
+      .then((result) => {
+        if (alive) setFirstPurchase(result);
+      });
+    return () => {
+      alive = false;
+      setFirstPurchase(null);
+    };
+  }, [buyerKey]);
+  const discount = coupon.applied ?? (coupon.code ? null : firstPurchase);
+  const showsFirstPurchase = !coupon.applied && discount !== null;
+
   // The store's rule or a free-shipping coupon decides whether the cheapest
   // option is free; createOrderAction charges the same way
   // (lib/orders/pricing.ts → freightCharge).
   const freeShippingApplies =
-    shippingModeFor(subtotal, freeShippingThreshold, Boolean(coupon.applied?.freeShipping)) === "free";
+    shippingModeFor(subtotal, freeShippingThreshold, Boolean(discount?.freeShipping)) === "free";
   const charge =
     quotes && serviceId !== null ? freightCharge(quotes, serviceId, freeShippingApplies) : null;
   const chosenQuote = quotes?.find((q) => q.serviceId === serviceId) ?? null;
@@ -191,7 +226,7 @@ export function CheckoutWizard({
 
   function requestFinish() {
     // A coupon already applied (in the bag, or just now) needs no question.
-    if (coupon.applied) void handleFinish();
+    if (discount) void handleFinish();
     else setCouponAsk(true);
   }
 
@@ -212,6 +247,7 @@ export function CheckoutWizard({
         contact,
         method,
         couponCode: coupon.applied?.code ?? undefined,
+        firstPurchaseShown: showsFirstPurchase,
         freight:
           serviceId !== null && charge ? { serviceId, expectedPrice: charge.shipping } : undefined,
         items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
@@ -234,6 +270,7 @@ export function CheckoutWizard({
       // off it comes, the summary shows the real total, and the shopper
       // decides again.
       if (result.couponRejected) coupon.remove();
+      if (result.firstPurchaseRejected) setFirstPurchase(null);
       // The freight changed under the shopper: back to the Frete step with
       // fresh options.
       if (result.freightChanged) {
@@ -391,6 +428,14 @@ export function CheckoutWizard({
               </form>
             )}
           </div>
+        )}
+
+        {step > 1 && showsFirstPurchase && discount && (
+          <p className="mb-6 rounded-lg border border-buy/40 bg-buy/5 px-4 py-3 text-sm text-fg" role="status">
+            Primeira compra: você ganhou{" "}
+            <strong>{couponOfferLabel(discount.offer).replace(/^-(.+?)(?= e |$)/, "$1 de desconto")}</strong>,
+            já aplicado no pedido.
+          </p>
         )}
 
         {step === 2 && (
@@ -592,7 +637,7 @@ export function CheckoutWizard({
         shippingMode={shippingMode}
         shipping={shipping}
         shippingPending={charge ? undefined : "calculado na entrega"}
-        coupon={coupon}
+        discount={discount}
       />
     </div>
   );

@@ -31,7 +31,9 @@ export type CouponRejection =
   | "EXPIRED"
   | "EXHAUSTED"
   | "BELOW_MINIMUM"
-  | "EMPTY_CART";
+  | "EMPTY_CART"
+  /** "Primeira compra": typed by hand, or by someone who already bought. */
+  | "FIRST_PURCHASE";
 
 /** What a coupon gives, whatever the bag: what the product page shows, and
  * the "Cupom X aplicado: -10%" line everywhere. */

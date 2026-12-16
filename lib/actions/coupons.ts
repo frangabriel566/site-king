@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { couponSchema } from "@/lib/validations/coupon";
+import { FIRST_PURCHASE_CODE, FIRST_PURCHASE_DEFAULT_PERCENT } from "@/lib/coupons/first-purchase";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getDb, schema } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
@@ -83,6 +84,22 @@ export async function updateCouponAction(
 
   revalidatePath("/admin/cupons");
   redirect("/admin/cupons");
+}
+
+/** "Ativar" on the Cupons page: creates the first purchase's coupon. */
+export async function createFirstPurchaseCouponAction(): Promise<{ ok: boolean; message?: string }> {
+  await requireAdmin();
+  await getDb()
+    .insert(coupons)
+    .values({
+      code: FIRST_PURCHASE_CODE,
+      type: "percent",
+      value: FIRST_PURCHASE_DEFAULT_PERCENT,
+      active: true,
+    })
+    .onConflictDoNothing();
+  revalidatePath("/admin/cupons");
+  return { ok: true };
 }
 
 export async function toggleCouponActiveAction(

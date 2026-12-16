@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -17,11 +17,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
 import {
+  applyFirstPurchaseAction,
   cancelWhatsAppOrderAction,
   checkCouponPhoneAction,
+  checkFirstPurchaseAction,
   confirmWhatsAppOrderAction,
   removeWhatsAppOrderDiscountAction,
+  type FirstPurchaseCheck,
 } from "@/lib/actions/whatsapp-orders";
 
 type Dialog = "confirm" | "cancel" | null;
@@ -77,9 +81,23 @@ export function WhatsAppOrderActions({
   const [couponLimit, setCouponLimit] = useState(false);
   const [discountRemoved, setDiscountRemoved] = useState(false);
   const hasCoupon = Boolean(couponCode) && !discountRemoved;
+  const isFirstPurchase = hasCoupon && isFirstPurchaseCode(couponCode);
+  // "Primeira compra" for the phone in the field; null while unknown.
+  const [firstPurchase, setFirstPurchase] = useState<FirstPurchaseCheck | null>(null);
+  const lastPhone = useRef("");
 
   function checkPhone(value: string) {
     const digits = value.replace(/\D/g, "");
+    lastPhone.current = digits;
+    setFirstPurchase(null);
+    if ((digits.length === 10 || digits.length === 11) && (!hasCoupon || isFirstPurchase)) {
+      void checkFirstPurchaseAction({ order_id: orderId, phone: digits })
+        .then((result) => {
+          // An answer for a number already changed is not this one's.
+          if (lastPhone.current === digits) setFirstPurchase(result);
+        })
+        .catch(() => undefined);
+    }
     if (!hasCoupon || !onePerPhone || (digits.length !== 10 && digits.length !== 11)) {
       setRepeated([]);
       return;
@@ -87,6 +105,19 @@ export function WhatsAppOrderActions({
     void checkCouponPhoneAction({ order_id: orderId, phone: digits }).then((result) =>
       setRepeated(result.previous.map((order) => order.label)),
     );
+  }
+
+  function applyFirstPurchase() {
+    startTransition(async () => {
+      const result = await applyFirstPurchaseAction({ order_id: orderId, phone });
+      if (result.ok) {
+        setDiscountRemoved(false);
+        toast.success(`Desconto de primeira compra aplicado no pedido #${code}.`);
+        router.refresh();
+      } else {
+        toast.error(result.message ?? "Não foi possível aplicar o desconto.");
+      }
+    });
   }
 
   function removeDiscount() {
@@ -175,7 +206,13 @@ export function WhatsAppOrderActions({
             <div className="flex flex-col gap-4 text-sm">
               {hasCoupon && (
                 <p className="text-ink-muted">
-                  Cupom <strong className="text-fg">{couponCode}</strong>
+                  {isFirstPurchase ? (
+                    <strong className="text-fg">Primeira compra</strong>
+                  ) : (
+                    <>
+                      Cupom <strong className="text-fg">{couponCode}</strong>
+                    </>
+                  )}
                   {discount ? `: ${discount}` : ""}
                   {onePerPhone ? " · um uso por telefone" : ""}
                 </p>
@@ -197,6 +234,40 @@ export function WhatsAppOrderActions({
                 />
                 <p className="text-xs text-ink-muted">Com DDD. Fica guardado no pedido.</p>
               </div>
+
+              {!hasCoupon && firstPurchase?.discount && (
+                <div className="rounded-md border border-line bg-field p-3">
+                  <p className="text-fg">
+                    Primeira compra deste telefone: {firstPurchase.discount} de desconto.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={applyFirstPurchase}
+                    disabled={pending}
+                  >
+                    Aplicar desconto
+                  </Button>
+                </div>
+              )}
+
+              {isFirstPurchase && firstPurchase?.alreadyBought && (
+                <div role="alert" className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3">
+                  <p className="text-fg">Este telefone já tem uma compra: não é a primeira.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={removeDiscount}
+                    disabled={pending}
+                  >
+                    Remover desconto
+                  </Button>
+                </div>
+              )}
 
               {hasCoupon && repeated.length > 0 && (
                 <div role="alert" className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3">

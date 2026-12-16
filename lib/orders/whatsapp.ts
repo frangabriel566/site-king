@@ -1,11 +1,14 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { insertChunks, runBatch } from "@/lib/db/batch";
 import { isCheckViolation } from "@/lib/db/errors";
 import { WHATSAPP_CODE_COUNTER, currentWhatsAppCode, nextOrderNumber } from "@/lib/db/sequences";
 import { roundMoney } from "@/lib/money";
 import type { CustomerSnapshot } from "@/lib/db/schema";
+import { FIRST_PURCHASE_CODE } from "@/lib/coupons/first-purchase";
+import type { CouponCheck } from "@/lib/coupons/rules";
+import { evaluateCoupon } from "@/lib/data/coupons";
 import { countCouponUse, isCouponLimitError } from "@/lib/coupons/usage";
 import { getSiteSettings } from "@/lib/data/settings";
 import { priceOrder } from "@/lib/orders/pricing";
@@ -420,6 +423,51 @@ export async function removeWhatsAppOrderDiscount(orderId: string): Promise<void
       total: orderTotal({ subtotal: order.subtotal, discount: 0, shippingMode }),
     })
     .where(and(eq(orders.id, orderId), eq(orders.status, PENDING)))
+    .returning({ id: orders.id });
+  if (updated.length === 0) throw new WhatsAppOrderError("NOT_PENDING");
+}
+
+/**
+ * "Primeira compra" on a WhatsApp order: that path asks for no CPF or
+ * phone, so the discount waits for the store to type the phone when it
+ * confirms. What it would take off, or why it doesn't apply.
+ */
+export async function checkFirstPurchase(orderId: string, phone: string): Promise<CouponCheck> {
+  const order = await getDb().query.orders.findFirst({
+    columns: { subtotal: true },
+    where: eq(orders.id, orderId),
+  });
+  if (!order) throw new WhatsAppOrderError("NOT_FOUND");
+  return evaluateCoupon(FIRST_PURCHASE_CODE, order.subtotal, { phone });
+}
+
+/** Puts the "Primeira compra" discount on a pending order without a
+ * coupon. */
+export async function applyFirstPurchase(orderId: string, phone: string): Promise<void> {
+  const db = getDb();
+  const order = await db.query.orders.findFirst({
+    columns: { status: true, subtotal: true, shipping: true, shipping_mode: true, coupon_code: true },
+    where: eq(orders.id, orderId),
+  });
+  if (!order) throw new WhatsAppOrderError("NOT_FOUND");
+  if (order.status !== PENDING) throw new WhatsAppOrderError("NOT_PENDING");
+  if (order.coupon_code) return;
+
+  const check = await evaluateCoupon(FIRST_PURCHASE_CODE, order.subtotal, { phone });
+  if (!check.ok) throw new WhatsAppOrderError("COUPON", check.message);
+  const { discount, freeShipping } = check;
+  const shippingMode = freeShipping ? "free" : order.shipping_mode;
+  const shipping = freeShipping ? 0 : order.shipping;
+  const updated = await db
+    .update(orders)
+    .set({
+      coupon_code: check.code,
+      discount,
+      shipping_mode: shippingMode,
+      shipping,
+      total: orderTotal({ subtotal: order.subtotal, discount, shippingMode, shipping }),
+    })
+    .where(and(eq(orders.id, orderId), eq(orders.status, PENDING), isNull(orders.coupon_code)))
     .returning({ id: orders.id });
   if (updated.length === 0) throw new WhatsAppOrderError("NOT_PENDING");
 }

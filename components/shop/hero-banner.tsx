@@ -294,18 +294,8 @@ function EditableBanner({
           </div>
         )}
 
-        {isArt && (
-          <>
-            {asHeading && <h1 className="sr-only">GC Concept</h1>}
-            <Link
-              href={slide.ctaHref || "/colecao"}
-              aria-label="Abrir a oferta do banner"
-              className="absolute inset-0"
-            />
-          </>
-        )}
+        {isArt && asHeading && <h1 className="sr-only">GC Concept</h1>}
 
-        {/* After the art's link, so the dots stay tappable over it. */}
         {count > 1 && (
           <div className="absolute inset-x-0 bottom-1.5 flex justify-center gap-1 @3xl:bottom-5">
             {slides.map((item, index) => (

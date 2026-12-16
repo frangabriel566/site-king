@@ -197,8 +197,8 @@ export type BannerSlide = {
   image: string | null;
   /** Phone version of the photo; null uses `image`. */
   mobileImage: string | null;
-  /** Off: the photo is a finished art, shown whole and linking to
-   * `ctaHref`, with no texts, buttons or badge. The texts stay saved, so
+  /** Off: the photo is a finished art, shown whole, with no texts,
+   * buttons, badge or link. The texts stay saved, so
    * switching it back on brings them back. */
   showTexts: boolean;
   eyebrow: string;

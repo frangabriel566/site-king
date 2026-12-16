@@ -1,4 +1,5 @@
 import { formatCurrency } from "@/lib/format";
+import { isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
 import { roundMoney } from "@/lib/money";
 import { qualifiesForFreeShipping } from "@/lib/shop-config";
 import type { ShippingMode } from "@/lib/shipping-mode";
@@ -108,7 +109,11 @@ export function orderSummaryLines(input: OrderSummaryInput): OrderSummaryLine[] 
   if (discount > 0) {
     lines.push({
       kind: "discount",
-      label: couponCode ? `Desconto (cupom ${couponCode})` : "Desconto",
+      label: isFirstPurchaseCode(couponCode)
+        ? "Desconto de primeira compra"
+        : couponCode
+          ? `Desconto (cupom ${couponCode})`
+          : "Desconto",
       value: `-${formatCurrency(discount)}`,
     });
   }

@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import {
   getCartVariants,
   reviseCartItems,
@@ -20,6 +21,10 @@ import {
 import { getSiteSettings } from "@/lib/data/settings";
 import { priceOrder } from "@/lib/orders/pricing";
 import { quoteFreight } from "@/lib/shipping/quote";
+import { evaluateCoupon } from "@/lib/data/coupons";
+import { FIRST_PURCHASE_CODE, isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
+import type { CouponOffer } from "@/lib/coupons/rules";
+import { isRateLimited, rateLimitKey, recordFailure } from "@/lib/rate-limit";
 import type { ShippingQuote } from "@/lib/shipping/melhor-envio";
 import { getSalesMode } from "@/lib/sales-mode";
 import { notifyOrder } from "@/lib/notify/telegram";
@@ -65,6 +70,48 @@ export async function quoteCheckoutFreightAction(
   return result.ok ? { ok: true, quotes: result.quotes } : { ok: false, message: result.error };
 }
 
+export type FirstPurchaseDiscount = {
+  code: string;
+  discount: number;
+  freeShipping: boolean;
+  offer: CouponOffer;
+};
+
+/** Questions per client per minute: enough for someone fixing a digit, too
+ * few to find out who is a customer by trying CPFs. */
+const FIRST_PURCHASE_CHECKS_PER_MINUTE = 12;
+
+/**
+ * "Primeira compra" for the summary, once the Dados step is done: what it
+ * takes off this bag for this CPF and phone, or null. A preview, like the
+ * coupon: createOrderAction decides again.
+ */
+export async function getFirstPurchaseDiscountAction(
+  buyer: { document: string; phone: string },
+  items: { variantId: string; qty: number }[],
+): Promise<FirstPurchaseDiscount | null> {
+  const document = onlyDigits(String(buyer.document ?? ""));
+  const phone = onlyDigits(String(buyer.phone ?? ""));
+  if (!isValidCpf(document) || phone.length < 10 || phone.length > 11) return null;
+  const key = await rateLimitKey(
+    new Request("https://checkout.local", { headers: await headers() }),
+    "first-purchase",
+  );
+  if (await isRateLimited(key, FIRST_PURCHASE_CHECKS_PER_MINUTE)) return null;
+  await recordFailure(key);
+
+  const { subtotal } = await reviseCartItems(items.slice(0, 50));
+  const check = await evaluateCoupon(FIRST_PURCHASE_CODE, subtotal, { document, phone });
+  return check.ok
+    ? {
+        code: check.code,
+        discount: check.discount,
+        freeShipping: check.freeShipping,
+        offer: check.offer,
+      }
+    : null;
+}
+
 export type CreateOrderInput = {
   address: {
     cep: string;
@@ -84,7 +131,12 @@ export type CreateOrderInput = {
   /** Who is buying, typed in the Dados step — the only contact details the
    * order keeps. Required; optional here because it comes from a browser. */
   contact?: { name: string; email: string; phone: string };
+  /** The coupon the shopper applied. Without one, "Primeira compra" is
+   * looked up here. */
   couponCode?: string;
+  /** The summary showed the "Primeira compra" discount: if it doesn't
+   * apply anymore the order fails instead of costing more than shown. */
+  firstPurchaseShown?: boolean;
   /** The Melhor Envio option picked in the Frete step and the price the
    * shopper saw for it. The server quotes again and charges its own
    * number; a different one fails the order with `freightChanged`. */
@@ -100,6 +152,8 @@ export type CreateOrderResult =
       /** The coupon no longer applies (expired, out of uses, under its
        * minimum…): the checkout drops it so the shopper can retry. */
       couponRejected?: boolean;
+      /** The same for the "Primeira compra" discount. */
+      firstPurchaseRejected?: boolean;
       /** The freight option is gone or repriced: the checkout quotes again
        * and the shopper picks again. */
       freightChanged?: boolean;
@@ -186,21 +240,37 @@ export async function createOrderAction(
   }
   const chosenQuote = quote.quotes.find((option) => option.serviceId === input.freight?.serviceId);
 
+  // No coupon of their own: the first purchase's comes by itself.
+  const who = { document, phone: buyer.phone };
+  let couponToUse: string | undefined = input.couponCode?.trim() || undefined;
+  if (!couponToUse) {
+    const first = await evaluateCoupon(FIRST_PURCHASE_CODE, subtotal, who);
+    if (first.ok) {
+      // Shown or not, a discount is welcome; a free shipping the summary
+      // didn't show would only fail the freight's price check below.
+      if (input.firstPurchaseShown || !first.freeShipping) couponToUse = first.code;
+    } else if (input.firstPurchaseShown) {
+      return { ok: false, firstPurchaseRejected: true, message: first.message };
+    }
+  }
+
   // The same pricing as the WhatsApp order (lib/orders/pricing.ts). The
   // coupon is re-checked against the database subtotal — what the bag
   // showed was only a preview. A coupon that stopped applying in between
   // is an error, not a silent discount of zero: the shopper would
   // otherwise pay more than the total they confirmed. The same goes for a
   // freight that changed price.
-  const priced = await priceOrder(subtotal, input.couponCode, {
+  const priced = await priceOrder(subtotal, couponToUse, {
     options: quote.quotes,
     serviceId: input.freight.serviceId,
     expectedPrice: input.freight.expectedPrice,
-  });
+  }, who);
   if (!priced.ok) {
     return priced.reason === "freight"
       ? { ok: false, freightChanged: true, message: priced.message }
-      : { ok: false, couponRejected: true, message: `Cupom removido: ${priced.message}` };
+      : isFirstPurchaseCode(couponToUse)
+        ? { ok: false, firstPurchaseRejected: true, message: priced.message }
+        : { ok: false, couponRejected: true, message: `Cupom removido: ${priced.message}` };
   }
   const { discount, couponCode, shippingMode, shipping, total } = priced.pricing;
 

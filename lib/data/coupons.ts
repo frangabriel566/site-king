@@ -9,8 +9,16 @@ import {
   normalizeCouponCode,
   type CouponCheck,
 } from "@/lib/coupons/rules";
+import { isFirstPurchaseCode, type Buyer } from "@/lib/coupons/first-purchase";
+import { hasBoughtBefore } from "@/lib/data/first-purchase";
 
 export type Coupon = Tables<"coupons">;
+
+const FIRST_PURCHASE_TYPED = {
+  ok: false,
+  reason: "FIRST_PURCHASE",
+  message: "O desconto de primeira compra entra sozinho na finalização, pelo seu CPF e telefone.",
+} as const;
 
 const { coupons } = schema;
 
@@ -31,7 +39,12 @@ export async function getCouponByIdAdmin(id: string): Promise<Coupon | null> {
  * (or why not). The subtotal must come from the database — callers pass
  * what reviseCartItems / the order lines computed, never a client number.
  */
-export async function evaluateCoupon(code: string, subtotal: number): Promise<CouponCheck> {
+export async function evaluateCoupon(
+  code: string,
+  subtotal: number,
+  /** Who is buying, where it is known (the checkout, the panel). */
+  buyer?: Buyer,
+): Promise<CouponCheck> {
   const normalized = normalizeCouponCode(code);
   if (!normalized) {
     return { ok: false, reason: "EMPTY_CODE", message: "Digite o código do cupom." };
@@ -39,7 +52,16 @@ export async function evaluateCoupon(code: string, subtotal: number): Promise<Co
   const coupon = await getDb().query.coupons.findFirst({
     where: eq(coupons.code, normalized),
   });
-  return checkCoupon(coupon, subtotal);
+  const check = checkCoupon(coupon, subtotal);
+  if (!check.ok || !isFirstPurchaseCode(normalized)) return check;
+  if (!buyer) return FIRST_PURCHASE_TYPED;
+  return (await hasBoughtBefore(buyer))
+    ? {
+        ok: false,
+        reason: "FIRST_PURCHASE",
+        message: "O desconto vale só na primeira compra, e já existe uma compra com este CPF ou telefone.",
+      }
+    : check;
 }
 
 /** The coupon alone, before there is a bag to price (checkCouponOffer). */
@@ -51,7 +73,8 @@ export async function evaluateCouponOffer(code: string): Promise<ReturnType<type
   const coupon = await getDb().query.coupons.findFirst({
     where: eq(coupons.code, normalized),
   });
-  return checkCouponOffer(coupon);
+  const check = checkCouponOffer(coupon);
+  return check.ok && isFirstPurchaseCode(normalized) ? FIRST_PURCHASE_TYPED : check;
 }
 
 /** Which of these codes are "um uso por telefone" — for the WhatsApp tab. */

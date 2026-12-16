@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getWhatsAppOrdersAdmin } from "@/lib/data/whatsapp-orders";
+import { isFirstPurchaseCode } from "@/lib/coupons/first-purchase";
 import { getOnePerPhoneCodes } from "@/lib/data/coupons";
 import {
   isWhatsAppOrderFilter,
@@ -99,7 +100,7 @@ export default async function AdminWhatsAppOrdersPage({
                       order.shipping_mode !== "charged" &&
                         `frete ${shippingText(order.shipping_mode)}`,
                       order.coupon_code &&
-                        `cupom ${order.coupon_code}${
+                        `${isFirstPurchaseCode(order.coupon_code) ? "primeira compra" : `cupom ${order.coupon_code}`}${
                           order.discount > 0 ? ` (-${formatCurrency(order.discount)})` : ""
                         }`,
                     ]

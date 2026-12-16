@@ -31,7 +31,7 @@ aparece o topo padrão com os textos e a foto da aba **Página inicial**.
      **Mostrar frases e botões** (em cada foto) desligado transforma aquela
      foto em arte pronta: aparece inteira, sem frases, botões nem selo, e
      abre um link ao tocar. Aí há um campo para a arte do computador
-     (1920 × 800) e outro para a do celular (1080 × 1920). As frases ficam
+     (1920 × 800) e outro para a do celular (1080 × 1350). As frases ficam
      guardadas e voltam ao ligar de novo.
    - **Banner pronto** — uma imagem já feita (Canva, designer), uma só
      para celular e computador, e o link que abre ao tocar. A imagem

@@ -440,8 +440,10 @@ export function BannerForm({
                 <>
                   <p className="text-xs text-ink-muted">
                     A arte aparece inteira, sem cortes. Tamanho ideal: computador 1920 × 800 px
-                    (deitada) e celular 1080 × 1920 px (em pé). Sem a do celular, ele usa a do
-                    computador, que fica pequena.
+                    (deitada) e celular 1080 × 1350 px (em pé). Sem a do celular, ele usa a do
+                    computador, que fica pequena. Se todas as fotos deste banner forem artes, ele
+                    fica na altura delas, sem sobra; junto com fotos com frases, sobra fundo em
+                    cima e embaixo da arte.
                   </p>
                   <Field id="artHref" label="Ao tocar na arte, abre (link)">
                     <Input

@@ -11,6 +11,7 @@ import {
   Tag,
   Award,
   Boxes,
+  ClipboardList,
   Package,
   MessageCircle,
   Store,
@@ -61,6 +62,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/produtos", label: "Produtos", icon: Shirt },
       { href: "/admin/estoque", label: "Estoque", icon: Boxes },
+      { href: "/admin/reposicao", label: "Reposição", icon: ClipboardList },
       { href: "/admin/categorias", label: "Categorias", icon: Tag },
       { href: "/admin/marcas", label: "Marcas", icon: Award },
     ],

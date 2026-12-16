@@ -233,6 +233,19 @@ inventário, em `/admin/estoque`.
 destaque em âmbar quando está baixo (5 unidades ou menos). Edite o campo
 e clique fora — salva sozinho.
 
+## Saber o que comprar (reposição)
+
+`/admin/reposicao` cruza o estoque com as vendas do site e da loja física
+nos últimos 7, 30, 60 ou 90 dias, por cor e tamanho:
+
+- **Acabou e vende** — sem peça nenhuma e vendeu no período;
+- **Vai acabar** — tem menos peças do que vendeu no período;
+- **Zerado, sem venda no período** — sem sugestão de quantidade.
+
+**Comprar** é o que vendeu no período menos o que ainda tem. Filtre por
+categoria, use **Copiar lista** para mandar ao fornecedor ou **Baixar
+planilha**. Só conta venda registrada: peça vendida sem dar baixa não entra.
+
 ## Cupons
 
 `/admin/cupons` → **Novo cupom**:

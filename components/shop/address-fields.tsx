@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { lookupCepAction, type CepResult } from "@/lib/actions/cep";
 import { lookupCep } from "@/lib/cep-providers";
-import { formatCep } from "@/lib/format";
+import { formatCep, formatUf } from "@/lib/format";
 
 export type AddressFieldsValue = {
   cep: string;
@@ -147,9 +147,14 @@ export function AddressFields({
           id={`${idPrefix}-state`}
           name="state"
           required
-          maxLength={2}
           value={value.state}
-          onChange={(e) => update("state", e.target.value.toUpperCase())}
+          onChange={(e) => {
+            const typed = e.target.value;
+            // Vários caracteres de uma vez é preenchimento automático ("Piauí");
+            // digitando, continua valendo só a sigla.
+            const filled = typed.length - value.state.length > 1;
+            update("state", filled ? formatUf(typed) : typed.toUpperCase().slice(0, 2));
+          }}
         />
       </div>
     </div>

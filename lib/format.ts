@@ -56,7 +56,12 @@ export function slugify(value: string): string {
 }
 
 export function formatPhone(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
+  const all = value.replace(/\D/g, "");
+  // O preenchimento automático do celular costuma trazer o +55 do contato:
+  // cortado em 11 dígitos, virava "(55) 86999-9999", um número errado que
+  // passa na validação.
+  const national = all.length >= 12 && all.startsWith("55") ? all.slice(2) : all;
+  const digits = national.slice(0, 11);
   if (digits.length <= 2) return digits;
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
   if (digits.length <= 10)
@@ -106,4 +111,20 @@ export function formatCustomerName(name: string): string {
     .filter((part) => !NAME_PARTICLES.has(part.toLowerCase()))
     .at(-1);
   return surname ? `${first} ${surname.charAt(0).toUpperCase()}.` : first;
+}
+
+const UF_BY_NAME: Record<string, string> = {
+  acre: "AC", alagoas: "AL", amapa: "AP", amazonas: "AM", bahia: "BA", ceara: "CE",
+  "distrito federal": "DF", "espirito santo": "ES", goias: "GO", maranhao: "MA",
+  "mato grosso": "MT", "mato grosso do sul": "MS", "minas gerais": "MG", para: "PA",
+  paraiba: "PB", parana: "PR", pernambuco: "PE", piaui: "PI", "rio de janeiro": "RJ",
+  "rio grande do norte": "RN", "rio grande do sul": "RS", rondonia: "RO", roraima: "RR",
+  "santa catarina": "SC", "sao paulo": "SP", sergipe: "SE", tocantins: "TO",
+};
+
+/** "Piauí" -> "PI": o preenchimento automático traz o nome por extenso, e o
+ *  checkout só aceita a sigla. O que não for um estado volta em maiúsculas. */
+export function formatUf(value: string): string {
+  const key = value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return UF_BY_NAME[key] ?? value.toUpperCase();
 }

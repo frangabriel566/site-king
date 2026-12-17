@@ -84,7 +84,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isHydrated) return;
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Storage blocked (Safari com "Bloquear todos os cookies"): sem isto o
+      // erro derrubava a loja inteira. A sacola vale até fechar a aba.
+    }
   }, [items, isHydrated]);
 
   const addItem = useCallback((item: CartItem) => {

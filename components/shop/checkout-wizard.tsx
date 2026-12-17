@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError as isUnrecognizedActionError, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cart/context";
 import { openWhatsAppTab, trackBeginCheckout } from "@/lib/analytics/events";
@@ -97,6 +97,8 @@ export function CheckoutWizard({
   const [quotes, setQuotes] = useState<ShippingQuote[] | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
+  /** The tab is older than the last deploy: only a reload gets it going. */
+  const [pageOutdated, setPageOutdated] = useState(false);
   const [quotedFor, setQuotedFor] = useState<string | null>(null);
   const [serviceId, setServiceId] = useState<number | null>(null);
 
@@ -121,6 +123,7 @@ export function CheckoutWizard({
           toast.warning("Alguns itens da sacola foram ajustados por falta de estoque.");
         }
       })
+      .catch((error) => console.error("[CheckoutWizard] reviseCartAction falhou", error))
       .finally(() => setRevising(false));
   }, [isHydrated, items]);
 
@@ -191,12 +194,19 @@ export function CheckoutWizard({
     const result = await quoteCheckoutFreightAction(
       address.cep,
       items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-    ).catch(() => ({
+    ).catch((error: unknown) => {
       // Sem rede, ou página aberta desde antes de uma atualização do site:
-      // sem isto a tela ficava em "Calculando o frete" para sempre.
-      ok: false as const,
-      message: "Não foi possível calcular o frete. Confira sua conexão e tente de novo.",
-    }));
+      // sem isto a tela ficava em "Calculando o frete" para sempre. Na
+      // segunda, tentar de novo nunca funciona; só recarregar resolve.
+      const outdated = isUnrecognizedActionError(error);
+      setPageOutdated(outdated);
+      return {
+        ok: false as const,
+        message: outdated
+          ? "O site foi atualizado. Recarregue a página para continuar; sua sacola está salva."
+          : "Não foi possível calcular o frete. Confira sua conexão e tente de novo.",
+      };
+    });
     setQuoting(false);
     setQuotedFor(quoteKey);
     if (!result.ok) {
@@ -454,8 +464,8 @@ export function CheckoutWizard({
               ) : quoteError ? (
                 <div className="rounded-lg border border-line p-4 text-sm">
                   <p className="text-fg">{quoteError}</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadQuotes()}>
-                    Tentar de novo
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => (pageOutdated ? window.location.reload() : void loadQuotes())}>
+                    {pageOutdated ? "Recarregar" : "Tentar de novo"}
                   </Button>
                 </div>
               ) : quotes ? (

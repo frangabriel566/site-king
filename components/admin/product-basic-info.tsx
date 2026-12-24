@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { InlineCategoryCreator } from "@/components/admin/inline-category-creator";
 import { CurrencyInput } from "@/components/admin/currency-input";
+import { formatCurrency } from "@/lib/format";
 import { selectOnFocus } from "@/lib/utils";
 import type { Category } from "@/lib/data/categories";
 
@@ -216,15 +217,42 @@ export function ProductBasicInfo({
         <span className="text-sm text-fg">Adicionar promoção</span>
       </label>
 
-      <label className="flex w-fit items-center gap-3">
-        <Switch
-          checked={bundle.enabled}
-          onCheckedChange={(enabled) => onBundleChange({ enabled })}
-        />
-        <span className="text-sm text-fg">Promoção “leve 3 por R$ 100”</span>
-      </label>
+      <div
+        className={`rounded-xl border-2 p-4 transition-colors ${
+          bundle.enabled ? "border-fg" : "border-line"
+        }`}
+      >
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span>
+            <span className="block text-sm font-semibold text-fg">
+              Promoção leve {bundle.qty || "3"} por {formatCurrency(Number(bundle.price) || 100)}
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-muted">
+              Vale só para este produto. As outras peças não mudam.
+            </span>
+          </span>
+          {/* A plain button, not <Switch>: the form resets after a save that
+              failed, and <Switch> answers that by turning itself off, which
+              would drop the promotion without the operator noticing. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={bundle.enabled}
+            aria-label="Ativar a promoção leve 3 neste produto"
+            onClick={() => onBundleChange({ enabled: !bundle.enabled })}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${
+              bundle.enabled ? "bg-fg" : "bg-line"
+            }`}
+          >
+            <span
+              className={`absolute left-1 top-1 size-5 rounded-full bg-white transition-transform ${
+                bundle.enabled ? "translate-x-5" : ""
+              }`}
+            />
+          </button>
+        </label>
       {bundle.enabled && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-3">
           <input type="hidden" name="bundle_enabled" value="on" />
           <div className="flex flex-col gap-2">
             <Label htmlFor="bundle-qty">Leve quantas peças</Label>
@@ -264,6 +292,7 @@ export function ProductBasicInfo({
           </p>
         </div>
       )}
+      </div>
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-4">

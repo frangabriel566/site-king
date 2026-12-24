@@ -177,7 +177,7 @@ export function ProductForm({
   const [bundle, setBundle] = useState<BundleDraft>({
     enabled: savedBundle !== null,
     qty: String(savedBundle?.qty ?? 3),
-    price: savedBundle ? String(savedBundle.price) : "",
+    price: String(savedBundle?.price ?? 100),
   });
   const [status, setStatus] = useState<ProductStatus>(product?.status ?? "draft");
   const [featured, setFeatured] = useState(product?.featured ?? false);

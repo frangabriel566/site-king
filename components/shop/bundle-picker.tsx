@@ -75,10 +75,11 @@ export function BundlePicker({
   const left = (variant: Variant) =>
     variant.stock - picked.filter((v) => v.id === variant.id).length;
 
+  // Never another color's photo: without one, the place shows the color.
   const photoOf = (variant: Variant) =>
     variant.image_url ??
     variants.find((v) => v.color === variant.color && v.image_url)?.image_url ??
-    mainImage;
+    (colors.length > 1 ? null : mainImage);
   const labelOf = (variant: Variant) =>
     [
       isColorlessVariant(variant.color) ? "" : variant.color,
@@ -138,7 +139,7 @@ export function BundlePicker({
         color: variant.color,
         size: variant.size,
         price: product.price,
-        image: photoOf(variant),
+        image: photoOf(variant) ?? mainImage,
         qty,
         bundle,
       });
@@ -205,7 +206,7 @@ export function BundlePicker({
       )}
 
       {full ? null : colors.length > 0 ? (
-        <div className="mt-4 grid grid-cols-4 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {options.map(({ color, color_hex, image_url }) => {
             const variant = size
               ? variants.find((v) => v.color === color && v.size === size)
@@ -232,7 +233,7 @@ export function BundlePicker({
                       src={image_url}
                       alt=""
                       fill
-                      sizes="90px"
+                      sizes="140px"
                       className="object-cover"
                       fallbackLabel={color.trim().charAt(0).toUpperCase()}
                     />
@@ -243,7 +244,7 @@ export function BundlePicker({
                     </span>
                   )}
                 </span>
-                <span className="line-clamp-2 text-[11px] leading-tight text-fg">{color}</span>
+                <span className="line-clamp-2 text-xs font-medium leading-tight text-fg">{color}</span>
               </button>
             );
           })}
@@ -280,7 +281,10 @@ export function BundlePicker({
           const photo = photoOf(variant);
           return (
             <li key={index} className="flex h-12 items-center gap-3 rounded-md border border-line pl-1">
-              <span className="relative size-10 shrink-0 overflow-hidden rounded bg-surface">
+              <span
+                className="relative size-10 shrink-0 overflow-hidden rounded bg-surface"
+                style={!photo && variant.color_hex ? { backgroundColor: variant.color_hex } : undefined}
+              >
                 {photo && <SafeImage src={photo} alt="" fill sizes="40px" className="object-cover" />}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">

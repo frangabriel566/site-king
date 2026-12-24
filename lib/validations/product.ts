@@ -71,6 +71,20 @@ export const productSchema = z
     // it's set. Publishing requires a real price (publishableProductSchema).
     price: z.coerce.number().min(0, "Preço não pode ser negativo").default(0),
     compare_at_price: z.coerce.number().positive().optional().nullable(),
+    // "Leve N por X" (lib/products/bundle.ts); null = no promotion.
+    bundle: z
+      .object({
+        qty: z.coerce
+          .number({ error: "Informe quantas peças entram na promoção" })
+          .int("A quantidade da promoção é um número inteiro")
+          .min(2, "A promoção precisa de pelo menos 2 peças")
+          .max(12, "A promoção vai até 12 peças"),
+        price: z.coerce
+          .number({ error: "Informe o preço da promoção" })
+          .positive("Informe o preço da promoção"),
+      })
+      .nullable()
+      .default(null),
     category_id: z.guid().optional().nullable(),
     brand_id: z.guid().optional().nullable(),
     manufacturer_ref: z.string().trim().max(80).optional().or(z.literal("")),
@@ -101,7 +115,11 @@ export const productSchema = z
       message: "O preço 'de' deve ser maior que o preço atual",
       path: ["compare_at_price"],
     },
-  );
+  )
+  .refine((data) => !data.bundle || !data.price || data.bundle.price < data.price * data.bundle.qty, {
+    message: "O preço da promoção precisa ser menor que o das peças compradas separadas",
+    path: ["bundle"],
+  });
 
 export type ProductInput = z.infer<typeof productSchema>;
 export type ProductVariantInput = z.infer<typeof productVariantSchema>;

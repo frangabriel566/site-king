@@ -22,6 +22,8 @@ const NEW_CATEGORY_VALUE = "__new_category__";
 /** products.short_description caps at 300 in the schema. */
 export const SHORT_DESCRIPTION_MAX = 300;
 
+export type BundleDraft = { enabled: boolean; qty: string; price: string };
+
 export function ProductBasicInfo({
   name,
   onNameChange,
@@ -38,6 +40,8 @@ export function ProductBasicInfo({
   onCompareAtPriceChange,
   promoEnabled,
   onPromoEnabledChange,
+  bundle,
+  onBundleChange,
   shortDescription,
   onShortDescriptionChange,
   invalidAnchors,
@@ -62,6 +66,9 @@ export function ProductBasicInfo({
   onCompareAtPriceChange: (value: string) => void;
   promoEnabled: boolean;
   onPromoEnabledChange: (enabled: boolean) => void;
+  /** "Leve N por X": a price for a group, any colors and sizes. */
+  bundle: BundleDraft;
+  onBundleChange: (patch: Partial<BundleDraft>) => void;
   shortDescription: string;
   onShortDescriptionChange: (value: string) => void;
   /** Anchors of the publish issues raised by the last submit attempt —
@@ -75,6 +82,12 @@ export function ProductBasicInfo({
     price !== "" &&
     compareAtPrice !== "" &&
     Number(compareAtPrice) <= Number(price);
+
+  const bundleNotCheaper =
+    bundle.enabled &&
+    price !== "" &&
+    bundle.price !== "" &&
+    Number(bundle.price) >= Number(price) * Number(bundle.qty);
 
   return (
     <>
@@ -202,6 +215,55 @@ export function ProductBasicInfo({
         <Switch checked={promoEnabled} onCheckedChange={onPromoEnabledChange} />
         <span className="text-sm text-fg">Adicionar promoção</span>
       </label>
+
+      <label className="flex w-fit items-center gap-3">
+        <Switch
+          checked={bundle.enabled}
+          onCheckedChange={(enabled) => onBundleChange({ enabled })}
+        />
+        <span className="text-sm text-fg">Promoção “leve 3 por R$ 100”</span>
+      </label>
+      {bundle.enabled && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <input type="hidden" name="bundle_enabled" value="on" />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="bundle-qty">Leve quantas peças</Label>
+            <Input
+              id="bundle-qty"
+              name="bundle_qty"
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={12}
+              required
+              value={bundle.qty}
+              onChange={(e) => onBundleChange({ qty: e.target.value })}
+              className="h-10"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="bundle-price">Por quanto, no total (R$)</Label>
+            <CurrencyInput
+              id="bundle-price"
+              name="bundle_price"
+              value={bundle.price}
+              onValueChange={(price) => onBundleChange({ price })}
+              onFocus={selectOnFocus}
+              aria-invalid={bundleNotCheaper}
+              className="h-10"
+            />
+            {bundleNotCheaper && (
+              <p className="text-xs text-[var(--danger)]">
+                Precisa ser menor que o preço das peças separadas.
+              </p>
+            )}
+          </div>
+          <p className="text-xs text-ink-muted sm:col-span-2 lg:col-span-3">
+            O cliente escolhe as cores e os tamanhos na página do produto. O desconto entra sozinho
+            na sacola, no checkout e no pedido do WhatsApp.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-4">

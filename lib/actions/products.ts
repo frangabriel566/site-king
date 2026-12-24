@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { collectPublishIssues, productSchema } from "@/lib/validations/product";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getDb, schema, type Db } from "@/lib/db";
+import { ensureBundleTable } from "@/lib/db/ensure-bundle-table";
 import { insertChunks, runBatch } from "@/lib/db/batch";
 import { variantSyncStatements } from "@/lib/products/variant-sync";
 import { isUniqueViolation } from "@/lib/db/errors";
@@ -17,7 +18,7 @@ import { shelfReorderStatements } from "@/lib/products/shelf-order";
 
 export type ActionResult = { status: "idle" | "error" | "success"; message?: string };
 
-const { products, product_images, product_variants, product_sections } = schema;
+const { products, product_images, product_variants, product_sections, product_bundles } = schema;
 
 /**
  * `("/", "layout")` rather than a list of pages, matching what the brand
@@ -87,6 +88,10 @@ function parseFormData(formData: FormData) {
     care_instructions: formData.get("care_instructions") || "",
     price: formData.get("price"),
     compare_at_price: formData.get("compare_at_price") || null,
+    bundle:
+      formData.get("bundle_enabled") === "on"
+        ? { qty: formData.get("bundle_qty"), price: formData.get("bundle_price") }
+        : null,
     category_id: formData.get("category_id") || null,
     brand_id: formData.get("brand_id") || null,
     manufacturer_ref: formData.get("manufacturer_ref") || "",
@@ -136,6 +141,22 @@ function toProductRow(data: ParsedProduct, searchText: string) {
     position: data.position,
     search_text: searchText,
   };
+}
+
+/** The product's "leve N por X", replaced by what the form has. */
+function bundleStatements(db: Db, productId: string, data: ParsedProduct) {
+  return [
+    db.delete(product_bundles).where(eq(product_bundles.product_id, productId)),
+    ...(data.bundle
+      ? [
+          db.insert(product_bundles).values({
+            product_id: productId,
+            qty: data.bundle.qty,
+            price: roundMoney(data.bundle.price),
+          }),
+        ]
+      : []),
+  ];
 }
 
 function childRows(productId: string, data: ParsedProduct) {
@@ -274,6 +295,7 @@ export async function createProductAction(
   const shelf = await shelfReorderStatements(db, productId, data.sections, []);
   for (const row of sections) row.position = shelf.positions.get(row.section) ?? null;
   try {
+    await ensureBundleTable();
     // Product, photos and variants in one transaction: a variant that fails
     // no longer leaves a half-saved product behind.
     await runBatch(db, [
@@ -282,6 +304,7 @@ export async function createProductAction(
       ...insertChunks(db, product_variants, variants),
       ...insertChunks(db, product_sections, sections),
       ...shelf.statements,
+      ...bundleStatements(db, productId, data),
     ]);
   } catch (error) {
     return { status: "error", message: friendlyDbError(error) };
@@ -353,6 +376,7 @@ export async function updateProductAction(
     })),
   );
   try {
+    await ensureBundleTable();
     // Photos are replaced wholesale (nothing points at them); variants go
     // through the sync above. One transaction with the product row.
     await runBatch(db, [
@@ -365,6 +389,7 @@ export async function updateProductAction(
       db.delete(product_sections).where(eq(product_sections.product_id, id)),
       ...insertChunks(db, product_sections, sections),
       ...shelf.statements,
+      ...bundleStatements(db, id, data),
     ]);
   } catch (error) {
     return { status: "error", message: friendlyDbError(error) };

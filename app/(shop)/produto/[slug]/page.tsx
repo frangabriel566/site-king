@@ -5,6 +5,7 @@ import {
   getProductBySlug,
   getRelatedProducts,
 } from "@/lib/data/products";
+import { getProductBundle } from "@/lib/data/bundles";
 import { getSiteSettings } from "@/lib/data/settings";
 import { shopConfigFromSettings } from "@/lib/shop-config";
 import { getProductReviews, summarizeRatings } from "@/lib/data/reviews";
@@ -78,10 +79,11 @@ export default async function ProductPage({
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const [settings, reviews, feedbacks] = await Promise.all([
+  const [settings, reviews, feedbacks, bundle] = await Promise.all([
     getSiteSettings(),
     getProductReviews(product.id),
     getProductFeedbacks(product.id),
+    getProductBundle(product.id),
   ]);
   const ratingSummary = summarizeRatings(reviews);
 
@@ -188,6 +190,7 @@ export default async function ProductPage({
         </div>
 
         <ProductMedia
+          bundle={bundle}
           product={product}
           images={images}
           mainImage={mainImage}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { SafeImage } from "@/components/shop/safe-image";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
@@ -18,6 +19,8 @@ import { useBagSelection } from "@/lib/hooks/use-bag-selection";
 import { atStockLimit, stockNote, useCartStock } from "@/lib/hooks/use-cart-stock";
 import { formatCurrency } from "@/lib/format";
 import { BagVariantLine } from "@/components/shop/bag-variant-line";
+import { BagBundleNote } from "@/components/shop/bag-bundle-note";
+import { useBagPrices } from "@/lib/hooks/use-bag-prices";
 
 export function CartDrawer({ whatsappEnabled }: { whatsappEnabled: boolean }) {
   const { items, isOpen, close, setQty, removeItem } = useCart();
@@ -28,12 +31,13 @@ export function CartDrawer({ whatsappEnabled }: { whatsappEnabled: boolean }) {
   // na sacola dele sem que ele visse. Aqui o estoque serve para travar o
   // "+" e para o subtotal não contar o que acabou.
   const { limitOf, isSoldOut, sizesFor } = useCartStock(items, isOpen);
-  const availableItems = items.filter((item) => !isSoldOut(item.variantId));
-  const nothingAvailable = items.length > 0 && availableItems.length === 0;
-  const subtotal = availableItems.reduce(
-    (sum, item) => sum + item.price * item.qty,
-    0,
+  const availableItems = useMemo(
+    () => items.filter((item) => !isSoldOut(item.variantId)),
+    [items, isSoldOut],
   );
+  const nothingAvailable = items.length > 0 && availableItems.length === 0;
+  const prices = useBagPrices(availableItems, isOpen);
+  const subtotal = prices.subtotal;
   const availableCount = availableItems.reduce((sum, item) => sum + item.qty, 0);
 
   const coupon = useBagCoupon(isOpen);
@@ -158,6 +162,7 @@ export function CartDrawer({ whatsappEnabled }: { whatsappEnabled: boolean }) {
                       </button>
                     </div>
                     <BagVariantLine item={item} sizes={sizesFor(item)} />
+                    <BagBundleNote item={item} prices={prices} />
                     {stockNote(limitOf(item.variantId), item.qty) && (
                       <p
                         className={`text-xs font-medium ${
@@ -195,7 +200,7 @@ export function CartDrawer({ whatsappEnabled }: { whatsappEnabled: boolean }) {
                             : "text-price"
                         }`}
                       >
-                        {formatCurrency(item.price * item.qty)}
+                        {formatCurrency(prices.totalOf(item))}
                       </span>
                     </div>
                   </div>

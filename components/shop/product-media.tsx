@@ -6,6 +6,7 @@ import { ProductVideo } from "@/components/shop/product-video";
 import { BuyBox } from "@/components/shop/buy-box";
 import { readCardImage } from "@/lib/image-handoff";
 import { buildGallerySlides, getProductColors } from "@/lib/product-gallery";
+import type { ProductBundle } from "@/lib/products/bundle";
 import type { ProductWithRelations, ProductImage } from "@/lib/data/products";
 
 /** Shares the selected color between the gallery and the buy box — a
@@ -17,11 +18,13 @@ export function ProductMedia({
   images,
   mainImage,
   whatsappEnabled,
+  bundle,
 }: {
   product: ProductWithRelations;
   images: ProductImage[];
   mainImage: string | null;
   whatsappEnabled: boolean;
+  bundle: ProductBundle | null;
 }) {
   const variants = product.product_variants;
 
@@ -85,6 +88,7 @@ export function ProductMedia({
           selectedColor={selectedColor}
           onColorChange={setSelectedColor}
           whatsappEnabled={whatsappEnabled}
+          bundle={bundle}
         />
       </div>
     </>

@@ -7,6 +7,8 @@ import {
   type CartVariantOption,
   type ReviseCartResult,
 } from "@/lib/data/checkout";
+import { getBundles } from "@/lib/data/bundles";
+import type { BundleMap } from "@/lib/products/bundle";
 import { getDb, schema } from "@/lib/db";
 import { insertChunks, runBatch } from "@/lib/db/batch";
 import { nextOrderNumber } from "@/lib/db/sequences";
@@ -41,6 +43,11 @@ export async function getCartVariantsAction(
   productIds: string[],
 ): Promise<Record<string, CartVariantOption[]>> {
   return getCartVariants(productIds);
+}
+
+/** "Leve N por X" of the products in the bag, as they are today. */
+export async function getCartBundlesAction(productIds: string[]): Promise<BundleMap> {
+  return getBundles(productIds);
 }
 
 export type CheckoutFreightResult =
@@ -340,16 +347,18 @@ export async function createOrderAction(
       ...insertChunks(
         db,
         order_items,
-        revision.items.map((item) => ({
-          order_id: orderId,
-          product_id: item.productId,
-          variant_id: item.variantId,
-          name: item.name,
-          color: item.color,
-          size: item.size,
-          unit_price: item.price,
-          qty: item.availableQty,
-        })),
+        revision.items.flatMap((item) =>
+          item.parts.map((part) => ({
+            order_id: orderId,
+            product_id: item.productId,
+            variant_id: item.variantId,
+            name: item.name,
+            color: item.color,
+            size: item.size,
+            unit_price: part.unitPrice,
+            qty: part.qty,
+          })),
+        ),
       ),
       // No coupon use yet: it counts when the order is paid
       // (lib/coupons/usage.ts), so an abandoned payment spends nothing.
@@ -382,13 +391,15 @@ export async function createOrderAction(
       total,
       customerName: buyer.name,
       customerEmail: buyer.email,
-      items: revision.items.map((item) => ({
-        name: item.name,
-        color: item.color,
-        size: item.size,
-        qty: item.availableQty,
-        unitPrice: item.price,
-      })),
+      items: revision.items.flatMap((item) =>
+        item.parts.map((part) => ({
+          name: item.name,
+          color: item.color,
+          size: item.size,
+          qty: part.qty,
+          unitPrice: part.unitPrice,
+        })),
+      ),
     });
 
     return { ok: true, orderId, orderNumber, payment };

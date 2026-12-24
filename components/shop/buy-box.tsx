@@ -21,6 +21,8 @@ import { TrustStrip } from "@/components/shop/trust-strip";
 import { StickyBuyBar } from "@/components/shop/sticky-buy-bar";
 import { Button } from "@/components/ui/button";
 import type { ProductWithRelations } from "@/lib/data/products";
+import { BundlePicker } from "@/components/shop/bundle-picker";
+import { isWorthwhile, type ProductBundle } from "@/lib/products/bundle";
 import type { ProductColor } from "@/lib/product-gallery";
 
 export type { ProductColor };
@@ -38,6 +40,7 @@ export function BuyBox({
   selectedColor,
   onColorChange,
   whatsappEnabled,
+  bundle,
 }: {
   product: ProductWithRelations;
   /** Built by the parent (ProductMedia) so the gallery's thumbnail column
@@ -52,6 +55,8 @@ export function BuyBox({
    * verdadeiro. Sem ele o botão não aparece — oferecer uma compra que
    * termina num erro é pior do que não oferecê-la. */
   whatsappEnabled: boolean;
+  /** "Leve N por X", when the product has one (painel → Produtos). */
+  bundle: ProductBundle | null;
 }) {
   const { items: bagItems, addItem, open } = useCart();
   const router = useRouter();
@@ -136,6 +141,11 @@ export function BuyBox({
   // shopper to work it out from a row of struck-through buttons.
   const allOutOfStock = variants.every((variant) => variant.stock <= 0);
 
+  // Only while there is stock to fill it.
+  const totalStock = variants.reduce((sum, variant) => sum + Math.max(variant.stock, 0), 0);
+  const activeBundle = isWorthwhile(bundle, product.price) ? bundle : null;
+  const showBundle = activeBundle !== null && totalStock >= activeBundle.qty;
+
   function buildCartItem() {
     if (!selectedVariant || selectedVariant.stock <= 0) {
       setError(
@@ -178,6 +188,7 @@ export function BuyBox({
       price: product.price,
       image: variantImage,
       qty: 1,
+      ...(activeBundle ? { bundle: activeBundle } : {}),
     };
   }
 
@@ -277,6 +288,23 @@ export function BuyBox({
           </span>
         )}
       </div>
+
+      {showBundle && activeBundle && (
+        <>
+          <BundlePicker
+            product={product}
+            colors={colors}
+            bundle={activeBundle}
+            mainImage={mainImage}
+            couponCode={productCoupon.applied?.code ?? null}
+            whatsappEnabled={whatsappEnabled}
+            onColorChange={onColorChange}
+          />
+          <p className="mt-6 border-t border-line pt-5 text-base font-bold text-fg">
+            Ou leve só uma por {formatCurrency(product.price)}
+          </p>
+        </>
+      )}
 
       {colors.length > 0 && (
         <div className="mt-5 sm:mt-6">
@@ -457,7 +485,8 @@ export function BuyBox({
         <CouponField coupon={productCoupon} />
       </div>
 
-      {!allOutOfStock && (
+      {/* Not with a bundle: the bar buys one, under a shopper picking three. */}
+      {!allOutOfStock && !showBundle && (
         <StickyBuyBar
           watchRef={buyButtonRef}
           price={product.price}

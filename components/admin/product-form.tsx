@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ProductFormSection } from "@/components/admin/product-form-section";
-import { ProductBasicInfo } from "@/components/admin/product-basic-info";
+import { ProductBasicInfo, type BundleDraft } from "@/components/admin/product-basic-info";
 import { MultiImageUploader, type ProductImageDraft } from "@/components/admin/multi-image-uploader";
 import { ProductVariantsEditor } from "@/components/admin/product-variants-editor";
 import {
@@ -42,6 +42,7 @@ import { useDraftAutosave, readDraft, clearDraft } from "@/lib/hooks/use-draft-a
 import { usePhotoDedupRegistry } from "@/lib/hooks/use-photo-dedup-registry";
 import { deleteMediaAction } from "@/lib/actions/media";
 import { duplicateProductAction, type ActionResult } from "@/lib/actions/products";
+import type { ProductBundle } from "@/lib/products/bundle";
 import type { Category } from "@/lib/data/categories";
 import type { AdminBrandListItem } from "@/lib/data/brands";
 import type { ProductStatus, ProductBadge } from "@/lib/database.types";
@@ -92,6 +93,7 @@ type DraftSnapshot = {
   price: string;
   compareAtPrice: string;
   promoEnabled: boolean;
+  bundle?: BundleDraft;
   categoryId: string;
   brandId: string;
   manufacturerRef: string;
@@ -111,6 +113,7 @@ type DraftSnapshot = {
 
 export function ProductForm({
   product,
+  savedBundle = null,
   categories,
   brands,
   action,
@@ -121,6 +124,7 @@ export function ProductForm({
   pendingOrdersByVariant = {},
 }: {
   product?: AdminProductDetail;
+  savedBundle?: ProductBundle | null;
   categories: Category[];
   brands: AdminBrandListItem[];
   action: (prev: ActionResult, formData: FormData) => Promise<ActionResult>;
@@ -170,6 +174,11 @@ export function ProductForm({
     product?.compare_at_price != null ? String(product.compare_at_price) : "",
   );
   const [promoEnabled, setPromoEnabled] = useState(product?.compare_at_price != null);
+  const [bundle, setBundle] = useState<BundleDraft>({
+    enabled: savedBundle !== null,
+    qty: String(savedBundle?.qty ?? 3),
+    price: savedBundle ? String(savedBundle.price) : "",
+  });
   const [status, setStatus] = useState<ProductStatus>(product?.status ?? "draft");
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [position, setPosition] = useState(String(product?.position ?? 0));
@@ -373,6 +382,7 @@ export function ProductForm({
     price,
     compareAtPrice,
     promoEnabled,
+    bundle,
     categoryId,
     brandId,
     manufacturerRef,
@@ -421,6 +431,7 @@ export function ProductForm({
           setPrice(v.price);
           setCompareAtPrice(v.compareAtPrice);
           setPromoEnabled(v.promoEnabled ?? v.compareAtPrice !== "");
+          if (v.bundle) setBundle(v.bundle);
           setCategoryId(v.categoryId);
           setBrandId(v.brandId ?? "");
           setManufacturerRef(v.manufacturerRef ?? "");
@@ -493,6 +504,7 @@ export function ProductForm({
       care_instructions: careInstructions,
       price: price || 0,
       compare_at_price: compareAtPrice || null,
+      bundle: bundle.enabled ? { qty: bundle.qty, price: bundle.price } : null,
       category_id: categoryId || null,
       brand_id: brandId || null,
       manufacturer_ref: manufacturerRef,
@@ -657,6 +669,8 @@ export function ProductForm({
           onCompareAtPriceChange={setCompareAtPrice}
           promoEnabled={promoEnabled}
           onPromoEnabledChange={handlePromoToggle}
+          bundle={bundle}
+          onBundleChange={(patch) => setBundle((prev) => ({ ...prev, ...patch }))}
           shortDescription={shortDescription}
           onShortDescriptionChange={setShortDescription}
           invalidAnchors={invalidAnchors}

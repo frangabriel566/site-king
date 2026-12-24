@@ -52,7 +52,7 @@ export function OrderSummary({
                   .join(" · ")}
               </p>
             </div>
-            <span>{formatCurrency(item.price * item.availableQty)}</span>
+            <span>{formatCurrency(item.lineTotal)}</span>
           </li>
         ))}
       </ul>

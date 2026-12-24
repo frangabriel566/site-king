@@ -575,6 +575,23 @@ export const orders = sqliteTable(
 );
 
 /** Snapshot of name/price at time of purchase. */
+/** "Leve 3 por R$ 100": at most one per product; no row = no promotion.
+ * Read through lib/data/bundles.ts, which creates it when missing. */
+export const product_bundles = sqliteTable(
+  "product_bundles",
+  {
+    product_id: text("product_id")
+      .primaryKey()
+      .references(() => products.id, { onDelete: "cascade" }),
+    qty: integer("qty").notNull(),
+    price: real("price").notNull(),
+  },
+  (t) => [
+    check("product_bundles_qty_check", sql`${t.qty} >= 2`),
+    check("product_bundles_price_check", sql`${t.price} > 0`),
+  ],
+);
+
 export const order_items = sqliteTable(
   "order_items",
   {

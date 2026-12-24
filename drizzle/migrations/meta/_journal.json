@@ -148,6 +148,13 @@
       "when": 1795967668894,
       "tag": "0020_black_section",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798126015023,
+      "tag": "0021_product_bundles",
+      "breakpoints": true
     }
   ]
 }

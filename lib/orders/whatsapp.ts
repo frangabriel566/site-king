@@ -10,7 +10,9 @@ import { FIRST_PURCHASE_CODE } from "@/lib/coupons/first-purchase";
 import type { CouponCheck } from "@/lib/coupons/rules";
 import { evaluateCoupon } from "@/lib/data/coupons";
 import { countCouponUse, isCouponLimitError } from "@/lib/coupons/usage";
+import { getBundles } from "@/lib/data/bundles";
 import { getSiteSettings } from "@/lib/data/settings";
+import { priceLines } from "@/lib/products/bundle";
 import { priceOrder } from "@/lib/orders/pricing";
 import { orderTotal, shippingModeFor } from "@/lib/orders/summary";
 import type { ShippingMode } from "@/lib/shipping-mode";
@@ -139,7 +141,7 @@ export async function createWhatsAppOrder(
   });
 
   let adjusted = false;
-  const lines: (CreatedWhatsAppOrder["items"][number] & {
+  const found: (CreatedWhatsAppOrder["items"][number] & {
     product_id: string;
     variant_id: string;
   })[] = [];
@@ -169,7 +171,7 @@ export async function createWhatsAppOrder(
     }
     if (qty <= 0) continue;
 
-    lines.push({
+    found.push({
       product_id: variant.product.id,
       variant_id: variant.id,
       name: variant.product.name,
@@ -182,7 +184,17 @@ export async function createWhatsAppOrder(
   }
 
   // Nada sobrou de pé: nenhum pedido vazio com código queimado.
-  if (lines.length === 0) throw new WhatsAppOrderError("NO_AVAILABLE_ITEMS");
+  if (found.length === 0) throw new WhatsAppOrderError("NO_AVAILABLE_ITEMS");
+
+  // "Leve N por X": cada linha vira as partes ao preço cobrado, então a
+  // soma das linhas é o subtotal, no pedido e na mensagem.
+  const parts = priceLines(
+    found.map((l) => ({ productId: l.product_id, price: l.unit_price, qty: l.qty })),
+    await getBundles(found.map((l) => l.product_id)),
+  );
+  const lines = found.flatMap((line, index) =>
+    parts[index].map((part) => ({ ...line, qty: part.qty, unit_price: part.unitPrice })),
+  );
 
   // Só quem tem cadastro de cliente completo fica amarrado ao pedido;
   // os outros seguem como visitante, com o nome que digitaram antes de

@@ -1,3 +1,5 @@
+import type { ProductBundle } from "@/lib/products/bundle";
+
 export type CartItem = {
   variantId: string;
   productId: string;
@@ -8,4 +10,6 @@ export type CartItem = {
   price: number;
   image: string | null;
   qty: number;
+  /** "Leve N por X" as it was when added; the bag asks for today's. */
+  bundle?: ProductBundle;
 };

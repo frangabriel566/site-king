@@ -8,6 +8,7 @@ import {
   getAllProductSlugs,
   getPendingOrdersByVariant,
 } from "@/lib/data/products";
+import { getBundles } from "@/lib/data/bundles";
 import { getAllCategoriesAdmin } from "@/lib/data/categories";
 import { getAllBrandsAdmin } from "@/lib/data/brands";
 
@@ -19,10 +20,12 @@ export default async function EditProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [product, categories, brands] = await Promise.all([
+  const [product, categories, brands, bundles] = await Promise.all([
     getProductByIdAdmin(id),
     getAllCategoriesAdmin(),
     getAllBrandsAdmin(),
+    // Throws if it can't be read: an empty switch would erase it on save.
+    getBundles([id]),
   ]);
 
   if (!product) notFound();
@@ -42,6 +45,7 @@ export default async function EditProductPage({
       </p>
       <ProductForm
         product={product}
+        savedBundle={bundles[product.id] ?? null}
         categories={categories}
         brands={brands}
         existingSkus={existingSkus}

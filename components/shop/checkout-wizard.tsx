@@ -128,7 +128,7 @@ export function CheckoutWizard({
   }, [isHydrated, items]);
 
   const subtotal = useMemo(
-    () => revised.reduce((sum, i) => sum + i.price * i.availableQty, 0),
+    () => revised.reduce((sum, i) => sum + i.lineTotal, 0),
     [revised],
   );
 

@@ -1,7 +1,9 @@
 import "server-only";
 import { and, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { getBundles } from "@/lib/data/bundles";
 import { roundMoney } from "@/lib/money";
+import { partsTotal, priceLines, type PricedPart } from "@/lib/products/bundle";
 
 export type RevisedItem = {
   variantId: string;
@@ -16,6 +18,9 @@ export type RevisedItem = {
   availableQty: number;
   stock: number;
   changed: boolean;
+  /** The line at the prices charged ("leve N por X" included). */
+  parts: PricedPart[];
+  lineTotal: number;
 };
 
 export type ReviseCartResult = {
@@ -105,7 +110,7 @@ export async function reviseCartItems(
   });
 
   let hasChanges = false;
-  const items: RevisedItem[] = [];
+  const found: Omit<RevisedItem, "parts" | "lineTotal">[] = [];
 
   for (const req of requested) {
     const variant = variants.find((v) => v.id === req.variantId);
@@ -129,7 +134,7 @@ export async function reviseCartItems(
 
     const images = [...product.product_images].sort((a, b) => a.position - b.position);
 
-    items.push({
+    found.push({
       variantId: variant.id,
       productId: product.id,
       slug: product.slug,
@@ -145,7 +150,16 @@ export async function reviseCartItems(
     });
   }
 
-  const subtotal = roundMoney(items.reduce((sum, i) => sum + i.price * i.availableQty, 0));
+  const priced = priceLines(
+    found.map((i) => ({ productId: i.productId, price: i.price, qty: i.availableQty })),
+    await getBundles(found.map((i) => i.productId)),
+  );
+  const items: RevisedItem[] = found.map((item, index) => ({
+    ...item,
+    parts: priced[index],
+    lineTotal: partsTotal(priced[index]),
+  }));
+  const subtotal = roundMoney(items.reduce((sum, i) => sum + i.lineTotal, 0));
 
   return { items, subtotal, hasChanges };
 }

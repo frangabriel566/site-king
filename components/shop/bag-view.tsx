@@ -16,6 +16,8 @@ import { useBagCoupon } from "@/lib/hooks/use-bag-coupon";
 import { shippingModeFor } from "@/lib/orders/summary";
 import { formatCurrency } from "@/lib/format";
 import { BagVariantLine } from "@/components/shop/bag-variant-line";
+import { BagBundleNote } from "@/components/shop/bag-bundle-note";
+import { useBagPrices } from "@/lib/hooks/use-bag-prices";
 import { useShopConfig } from "@/components/shop/shop-config-provider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/shop/empty-state";
@@ -47,14 +49,12 @@ export function BagView({ whatsappEnabled }: { whatsappEnabled: boolean }) {
   }, [items, limitOf, setQty]);
 
   // O subtotal conta só o que a loja consegue entregar.
-  const subtotal = useMemo(
-    () =>
-      items.reduce(
-        (sum, item) => (isSoldOut(item.variantId) ? sum : sum + item.price * item.qty),
-        0,
-      ),
+  const availableItems = useMemo(
+    () => items.filter((item) => !isSoldOut(item.variantId)),
     [items, isSoldOut],
   );
+  const prices = useBagPrices(availableItems);
+  const subtotal = prices.subtotal;
 
   // A mesma regra com que o servidor grava o pedido (lib/orders/pricing.ts).
   const shippingMode = shippingModeFor(
@@ -64,7 +64,6 @@ export function BagView({ whatsappEnabled }: { whatsappEnabled: boolean }) {
   );
 
   const soldOutCount = items.filter((item) => isSoldOut(item.variantId)).length;
-  const availableItems = items.filter((item) => !isSoldOut(item.variantId));
   const availableCount = availableItems.reduce((sum, item) => sum + item.qty, 0);
   const nothingAvailable = items.length > 0 && availableItems.length === 0;
 
@@ -168,6 +167,7 @@ export function BagView({ whatsappEnabled }: { whatsappEnabled: boolean }) {
                     </Link>
                     <div className="mt-1">
                       <BagVariantLine item={item} sizes={sizesFor(item)} />
+                      <BagBundleNote item={item} prices={prices} />
                     </div>
                   </div>
                   <button
@@ -223,7 +223,7 @@ export function BagView({ whatsappEnabled }: { whatsappEnabled: boolean }) {
                         : "text-price"
                     }`}
                   >
-                    {formatCurrency(item.price * item.qty)}
+                    {formatCurrency(prices.totalOf(item))}
                   </span>
                 </div>
               </div>

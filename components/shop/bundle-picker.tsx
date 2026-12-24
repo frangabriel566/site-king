@@ -25,8 +25,8 @@ function sizeRank(size: string): number {
 
 /**
  * "Leve 3 por R$ 100": pick the size, then tap the colors until the places
- * are full. The size can change between taps (one M and two G), and a color
- * can repeat while there is stock.
+ * are full, like picking pizza flavors: a color taken leaves the list, and
+ * comes back if its place is emptied. The size can change between taps.
  */
 export function BundlePicker({
   product,
@@ -60,6 +60,16 @@ export function BundlePicker({
   const full = picked.length >= bundle.qty;
   const missing = bundle.qty - picked.length;
   const saving = roundMoney(product.price * bundle.qty - bundle.price);
+
+  // Fewer colors in stock than places: only then can a color repeat, or
+  // the promotion could never be filled.
+  const inStock = colors.filter(({ color }) =>
+    variants.some((v) => v.color === color && v.stock > 0),
+  );
+  const canRepeat = inStock.length < bundle.qty;
+  const options = canRepeat
+    ? colors
+    : colors.filter(({ color }) => !picked.some((v) => v.color === color));
 
   // What is left of a variant, counting the places already taken here.
   const left = (variant: Variant) =>
@@ -194,9 +204,9 @@ export function BundlePicker({
         </div>
       )}
 
-      {colors.length > 0 ? (
+      {full ? null : colors.length > 0 ? (
         <div className="mt-4 grid grid-cols-4 gap-2">
-          {colors.map(({ color, color_hex, image_url }) => {
+          {options.map(({ color, color_hex, image_url }) => {
             const variant = size
               ? variants.find((v) => v.color === color && v.size === size)
               : undefined;
@@ -208,7 +218,7 @@ export function BundlePicker({
               <button
                 key={color}
                 type="button"
-                disabled={unavailable || full}
+                disabled={unavailable}
                 onClick={() => pick(color)}
                 aria-label={`Adicionar ${color} à promoção`}
                 className={`flex min-w-0 flex-col gap-1 text-left ${unavailable && count === 0 ? "opacity-40" : ""} disabled:cursor-not-allowed`}
@@ -243,7 +253,6 @@ export function BundlePicker({
           type="button"
           variant="outline"
           className="mt-4 w-full"
-          disabled={full}
           onClick={() => pick(variants[0].color)}
         >
           <Plus className="size-4" aria-hidden="true" /> Adicionar peça
